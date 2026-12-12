@@ -29,10 +29,11 @@ APK installs. GitHub does the building for you.
 
 1. Under **Actions**, select **Build APK** in the left sidebar.
 2. Click **Run workflow** on the right. Leave the branch set to **main**.
-3. In the app ID box, type a name such as `com.grandma.freewave64`.
-   An app ID is Android's internal name for your copy. Use at least two
-   parts separated by dots. Start each part with a letter. The rest can be
-   letters, numbers or underscores. Skip spaces and hyphens.
+3. In the app ID box, type **`auto`** to get a new random ID. If you
+   prefer to pick one, type a name such as `com.grandma.freewave64`.
+   An app ID is Android's internal name for your copy. When choosing your
+   own, use at least two parts separated by dots. Start each part with a
+   letter, then use letters, numbers or underscores.
 4. Click the green **Run workflow** button inside the form. Refresh the page
    if the new run takes a moment to appear.
 
@@ -46,8 +47,9 @@ the app list.
 2. Scroll to **Artifacts** near the bottom and click the item ending in
    **-debug**. GitHub downloads a ZIP file. Stay signed in to see the download.
 3. Open the ZIP and choose **Extract** or **Unzip**. Inside, find
-   **FreeWave64-… .apk**. Use the APK for installation. The checksum file is
-   optional.
+   **FreeWave64-… .apk**. Use the APK for installation. Save **app-id.txt**
+   if you used `auto`. It contains the ID that Android will see. The checksum
+   file is optional.
 
 If the run shows a red X, open it and select the **apk** job to find the
 failed step. If there is no **Run workflow** button, check that you are
@@ -71,7 +73,9 @@ file, a different app ID does not guarantee it will install. If Android
 reports a signature conflict, keep the existing app installed if you want
 to keep its data. GitHub gives each custom Actions build a temporary debug
 key. For repeat updates, use [the same signing key](#release-signing) and
-app ID when building locally.
+app ID when building locally. Reuse the ID recorded in **app-id.txt** when
+you want to retain the same Android app identity. Each `auto` build generates
+a separate identity.
 
 ## Choose your waves
 

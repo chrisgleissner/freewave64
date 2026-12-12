@@ -7,6 +7,22 @@ mkdir -p build/classes build/tests build/deps build/dex
 javac --release 8 -d build/tests Sites.java CheckSites.java
 java -ea -cp build/tests uk.gleissner.webstarter.CheckSites assets/sites.txt
 
+app_id="${FREEWAVE_APP_ID:-uk.gleissner.webstarter}"
+if [[ "$app_id" == auto ]]; then
+    app_id="$(python3 -c 'import secrets; print("app.local.a" + secrets.token_hex(12))')"
+fi
+if [[ ! "$app_id" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ || ${#app_id} -gt 150 ]]; then
+    echo "Use a dotted Android app ID such as com.example.freewave64" >&2
+    exit 2
+fi
+printf '%s\n' "$app_id" > build/app-id.txt
+printf 'Android app ID: %s\n' "$app_id"
+app_manifest=build/AndroidManifest.xml
+sed -e "s/package=\"uk.gleissner.webstarter\"/package=\"$app_id\"/" \
+    -e 's/android:name=".Main"/android:name="uk.gleissner.webstarter.Main"/' \
+    AndroidManifest.xml > "$app_manifest"
+
+
 fetch_checked() {
     local url=$1 checksum=$2 target="build/deps/${1##*/}"
     if [[ ! -f "$target" ]] || ! printf '%s  %s\n' "$checksum" "$target" | sha256sum --check --status; then
@@ -30,15 +46,6 @@ mkdir -p build/apk-assets
 cp -R assets/. build/apk-assets/
 cp build/deps/vosk-model-small-en-us-0.15.zip build/apk-assets/
 
-app_id="${FREEWAVE_APP_ID:-uk.gleissner.webstarter}"
-if [[ ! "$app_id" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ || ${#app_id} -gt 150 ]]; then
-    echo "Use a dotted Android app ID such as com.example.freewave64" >&2
-    exit 2
-fi
-app_manifest=build/AndroidManifest.xml
-sed -e "s/package=\"uk.gleissner.webstarter\"/package=\"$app_id\"/" \
-    -e 's/android:name=".Main"/android:name="uk.gleissner.webstarter.Main"/' \
-    AndroidManifest.xml > "$app_manifest"
 
 cd build
 vosk=deps/vosk-android-0.3.75.jar

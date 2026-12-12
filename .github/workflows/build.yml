@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       app_id:
-        description: 'Optional custom app ID, e.g. com.example.freewave64'
+        description: 'Enter auto for a random app ID, or type your own app ID'
         required: false
         type: string
 permissions:
@@ -68,6 +68,7 @@ jobs:
           path: |
             build/FreeWave64-*.apk
             build/FreeWave64-*.sha256
+            build/app-id.txt
           if-no-files-found: error
   release:
     if: github.ref_type == 'tag'
