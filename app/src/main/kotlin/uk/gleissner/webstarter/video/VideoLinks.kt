@@ -1,4 +1,4 @@
-package uk.gleissner.webstarter
+package uk.gleissner.webstarter.video
 
 import java.net.URI
 import java.net.URLDecoder

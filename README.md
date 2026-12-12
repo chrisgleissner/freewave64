@@ -74,7 +74,7 @@ Congratulations. You're now the proud owner of your very own Android browser.
 
 ## 🧭 Your shortcuts, your rules
 
-Customise your favourite destinations directly in FreeWave using **⋮ → Edit shortcuts**, or edit [sites.txt](assets/sites.txt) before building.
+Customise your favourite destinations directly in FreeWave using **⋮ → Edit shortcuts**, or edit [sites.txt](app/src/main/assets/sites.txt) before building.
 
 The format is delightfully uncomplicated:
 

@@ -13,7 +13,7 @@ assert f"launchable-activity: name='{app_id}.Main'" in badging
 assert f'{app_id}.updates' in manifest
 
 with ZipFile(apk) as archive:
-    assert archive.read("assets/sites.txt") == Path("../assets/sites.txt").read_bytes()
+    assert archive.read("assets/sites.txt") == Path("../app/src/main/assets/sites.txt").read_bytes()
     with archive.open("assets/vosk-model-small-en-us-0.15.zip") as model:
         digest = sha256()
         for chunk in iter(lambda: model.read(65536), b""):

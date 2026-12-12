@@ -1,6 +1,9 @@
 package uk.gleissner.webstarter
 
 import java.io.File
+import uk.gleissner.webstarter.shortcuts.Sites
+import uk.gleissner.webstarter.video.VideoLinks
+import uk.gleissner.webstarter.voice.VoiceQuery
 
 fun main(args: Array<String>) {
     val input = File(args.single())

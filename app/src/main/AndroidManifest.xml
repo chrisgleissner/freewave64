@@ -5,7 +5,7 @@
 <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
 <application android:label="FreeWave 64" android:icon="@drawable/freewave" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
-<provider android:name=".UpdateFileProvider" android:authorities="uk.gleissner.webstarter.updates"
+<provider android:name=".update.UpdateFileProvider" android:authorities="uk.gleissner.webstarter.updates"
   android:exported="false" android:grantUriPermissions="true"/>
 <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" android:screenOrientation="fullUser" android:windowSoftInputMode="adjustResize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

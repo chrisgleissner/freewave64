@@ -3,8 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"
-rm -rf build/classes build/dex build/source
+rm -rf build/classes build/dex build/source build/tests
 mkdir -p build/classes build/tests build/deps build/dex build/source
+main=app/src/main
+sources="$main/kotlin"
 app_id="${FREEWAVE_APP_ID:-uk.gleissner.webstarter}"
 if [[ "$app_id" == auto ]]; then
     app_id="$(python3 -c 'import secrets; print("app.local.a" + secrets.token_hex(12))')"
@@ -30,10 +32,12 @@ fi
 sed -e "s/package=\"uk.gleissner.webstarter\"/package=\"$app_id\"/" \
     -e "s/android:label=\"FreeWave 64\"/android:label=\"$app_label\"/" \
     -e "s/android:authorities=\"uk.gleissner.webstarter.updates\"/android:authorities=\"$app_id.updates\"/" \
-    AndroidManifest.xml > build/AndroidManifest.xml
-for source in Main.kt OfflineVoice.kt Updates.kt Sites.kt VoiceQuery.kt VideoLinks.kt UpdateFileProvider.kt; do
-    sed "s/^package uk\.gleissner\.webstarter/package $app_id/" "$source" > "build/source/$source"
-done
+    "$main/AndroidManifest.xml" > build/AndroidManifest.xml
+while IFS= read -r -d '' source; do
+    target="build/source/${source#"$sources"/}"
+    mkdir -p "${target%/*}"
+    sed -E "s/^(package|import) uk\.gleissner\.webstarter/\1 $app_id/" "$source" > "$target"
+done < <(find "$sources" -name '*.kt' -print0)
 
 fetch_checked() {
     local url=$1 checksum=$2 target="build/deps/${1##*/}"
@@ -62,13 +66,15 @@ fetch_checked https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/0.8
 kotlinc=build/kotlin/kotlinc/bin/kotlinc
 jvm_stdlib=build/kotlin/kotlinc/lib/kotlin-stdlib.jar
 mkdir -p build/tests/classes build/tests/coverage
-"$kotlinc" -jvm-target 1.8 Sites.kt VoiceQuery.kt VideoLinks.kt CheckBuild.kt -d build/tests/classes
+package="$sources/uk/gleissner/webstarter"
+# Only the logic without Android dependencies runs on the build machine.
+"$kotlinc" -jvm-target 1.8 "$package/shortcuts/Sites.kt" "$package/voice/VoiceQuery.kt" "$package/video/VideoLinks.kt" \
+    app/src/test/kotlin -d build/tests/classes
 java -javaagent:build/deps/org.jacoco.agent-0.8.14-runtime.jar=destfile=build/tests/coverage.exec,append=false \
-    -cp "$jvm_stdlib:build/tests/classes" uk.gleissner.webstarter.CheckBuildKt assets/sites.txt
-find build/tests/classes/uk/gleissner/webstarter -name '*.class' ! -name 'CheckBuildKt*' \
-    -exec cp {} build/tests/coverage/ \;
+    -cp "$jvm_stdlib:build/tests/classes" uk.gleissner.webstarter.CheckBuildKt "$main/assets/sites.txt"
+(cd build/tests/classes && find . -name '*.class' ! -name 'CheckBuildKt*' -exec cp --parents {} ../coverage/ \;)
 java -jar build/deps/org.jacoco.cli-0.8.14-nodeps.jar report build/tests/coverage.exec \
-    --classfiles build/tests/coverage --sourcefiles . --xml build/coverage.xml
+    --classfiles build/tests/coverage --sourcefiles "$sources" --xml build/coverage.xml
 
 fetch_checked https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar \
     ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad
@@ -81,7 +87,8 @@ for dependency in build/deps/*.aar; do
     unzip -p "$dependency" classes.jar > "${dependency%.aar}.jar"
 done
 mkdir -p build/apk-assets
-cp -R assets/. build/apk-assets/
+rm -rf build/apk-assets/*
+cp -R "$main/assets/." build/apk-assets/
 cp build/kotlin/kotlinc/license/LICENSE.txt build/apk-assets/licenses/Kotlin.txt
 cp build/kotlin/kotlinc/license/NOTICE.txt build/apk-assets/licenses/Kotlin-NOTICE.txt
 cp build/deps/vosk-model-small-en-us-0.15.zip build/apk-assets/
@@ -91,10 +98,11 @@ cd build
 vosk=deps/vosk-android-0.3.75.jar
 jna=deps/jna-5.18.1.jar
 stdlib=kotlin/kotlinc/lib/kotlin-stdlib.jar
-kotlin/kotlinc/bin/kotlinc -jvm-target 1.8 -classpath "$jar:$vosk:$jna" -d classes source/*.kt
-d8 --lib "$jar" --min-api 26 --output dex classes/"${app_id//./\/}"/*.class "$vosk" "$jna" "$stdlib"
-aapt package -S ../res -A apk-assets -f -M AndroidManifest.xml -I "$jar" -F resources.apk
-python3 ../package_apk.py
+kotlin/kotlinc/bin/kotlinc -jvm-target 1.8 -classpath "$jar:$vosk:$jna" -d classes source
+mapfile -t classes < <(find classes -name '*.class')
+d8 --lib "$jar" --min-api 26 --output dex "${classes[@]}" "$vosk" "$jna" "$stdlib"
+aapt package -S ../app/src/main/res -A apk-assets -f -M AndroidManifest.xml -I "$jar" -F resources.apk
+python3 ../scripts/package_apk.py
 zipalign -f 4 unsigned.apk aligned.apk
 if [[ -n "${FREEWAVE_KEYSTORE:-}" ]]; then
     apksigner sign --ks "$FREEWAVE_KEYSTORE" --ks-key-alias "$FREEWAVE_KEY_ALIAS" \
@@ -104,4 +112,4 @@ else
     apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out FreeWave64.apk aligned.apk
 fi
 apksigner verify FreeWave64.apk
-python3 ../check_apk.py
+python3 ../scripts/check_apk.py
