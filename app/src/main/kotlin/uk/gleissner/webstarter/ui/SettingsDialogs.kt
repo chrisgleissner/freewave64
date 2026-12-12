@@ -16,6 +16,16 @@ internal class SettingsDialogs(private val context: Context, private val prefs: 
             }.setNegativeButton("Cancel", null).show()
     }
 
+    fun textSize(changed: () -> Unit) {
+        AlertDialog.Builder(context).setTitle("Text size")
+            .setSingleChoiceItems(TextScale.LABELS, prefs.getInt("textSize", TextScale.DEFAULT)) { dialog, choice ->
+                prefs.edit().putInt("textSize", choice).apply()
+                TextScale.select(choice)
+                dialog.dismiss()
+                changed()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     fun homepage() {
         val input = EditText(context).apply {
             setSingleLine()

@@ -8,11 +8,18 @@ import uk.gleissner.webstarter.voice.VoiceQuery
 fun main(args: Array<String>) {
     val input = File(args.single())
     require(input.length() <= 16384)
-    Sites.parse(input.readText())
+    checkThemes(Sites.parse(input.readText()))
     checkShortcuts()
     checkVoice()
     checkVideo()
     println("Shortcut, voice and video tests passed.")
+}
+
+private fun checkThemes(bundled: Array<Array<String>>) {
+    for ((theme, sites) in bundled.groupBy { it[2] }) {
+        val names = sites.map { it[0] }
+        check(names == names.sortedBy(String::lowercase)) { "Sort the $theme shortcuts by name" }
+    }
 }
 
 private fun checkShortcuts() {
@@ -21,8 +28,8 @@ private fun checkShortcuts() {
         arrayOf("Example", "https://example.org", "News", "★")
     ))
     check(Sites.parse("Example=http://example.org/path")[0][1] == "http://example.org/path")
-    val full = (1..64).joinToString("\n") { "Site $it=example.org/$it" }
-    check(Sites.parse(full).size == 64)
+    val full = (1..Sites.MAX).joinToString("\n") { "Site $it=example.org/$it" }
+    check(Sites.parse(full).size == Sites.MAX)
     for (bad in listOf("", "No separator", "X=file:///etc", "X=https://a@b.com",
         "X=javascript:alert(1)", "@Category||=example.org", "$full\nToo many=example.org")) {
         check(runCatching { Sites.parse(bad) }.isFailure) { "Should reject: $bad" }

@@ -25,7 +25,7 @@ internal class ErrorPanel(
     init {
         view.addView(TextView(context).apply {
             text = message
-            textSize = 16f
+            textSize = 16f * TextScale.factor
             setTextColor(Palette.TEXT)
         })
         val actions = row(view)

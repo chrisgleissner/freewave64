@@ -66,6 +66,7 @@ class Main : Activity() {
         offlineVoice = OfflineVoice(this)
         updates = Updates(this)
         settings = SettingsDialogs(this, prefs)
+        TextScale.select(prefs.getInt("textSize", TextScale.DEFAULT))
         createLayout()
         shortcuts = ShortcutStore(this, prefs)
         shortcuts.load()
@@ -98,7 +99,7 @@ class Main : Activity() {
     private fun createAddressBar(root: LinearLayout) {
         top = row(root)
         address = EditText(this).apply {
-            textSize = 16f
+            textSize = 16f * TextScale.factor
             setSingleLine()
             setSelectAllOnFocus(true)
             hint = "Search or enter address"
@@ -106,12 +107,13 @@ class Main : Activity() {
             imeOptions = EditorInfo.IME_ACTION_GO
             setOnClickListener { selectAll() }
             setOnEditorActionListener { _, action, event ->
-                val go = action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER
+                val go = action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    event?.keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                 if (go && (event == null || event.action == KeyEvent.ACTION_DOWN)) go()
                 go
             }
         }
-        top.addView(address, LinearLayout.LayoutParams(0, dp(44), 6f))
+        top.addView(address, LinearLayout.LayoutParams(0, keyHeight(), 6f))
         key(top, "Go", "Navigate", ::go)
         key(top, "", "Offline voice search", ::startVoice).apply {
             setCompoundDrawablesWithIntrinsicBounds(0, microphoneIcon(), 0, 0)
@@ -140,7 +142,7 @@ class Main : Activity() {
             if (WebAddress.isValid(url)) load(url) else home()
         }.setOnLongClickListener { home(); true }
         tabCount = key(toolbar, "1", "Tabs", ::tabMenu)
-        key(toolbar, "⋮", "Menu", ::menu)
+        key(toolbar, "⋮", "Menu") { menu() }
     }
 
     private fun createHome() {
@@ -149,7 +151,29 @@ class Main : Activity() {
             override fun chooseVoiceLanguage() = settings.voiceLanguage()
             override fun search(engine: Int) = quickSearch(engine)
             override fun open(url: String) = load(url)
+            override fun chooseTextSize() = settings.textSize(::textSizeChanged)
         })
+    }
+
+    /** Applies a new text size to the bars, the start page and the current tab, keeping all tabs. */
+    private fun textSizeChanged() {
+        address.textSize = 16f * TextScale.factor
+        for (bar in listOf(top, toolbar)) for (i in 0 until bar.childCount) {
+            val child = bar.getChildAt(i)
+            child.layoutParams.height = keyHeight()
+            if (child is Button) child.fitText(keyTextSize())
+            child.requestLayout()
+        }
+        web.settings.textZoom = TextScale.webZoom
+        rebuildHome()
+    }
+
+    private fun rebuildHome() {
+        page.removeView(start.view)
+        createHome()
+        page.addView(start.view, -1, -1)
+        handsFree.bringToFront()
+        if (atHome()) home() else start.view.visibility = View.GONE
     }
 
     // Navigation
@@ -162,9 +186,9 @@ class Main : Activity() {
         start.view.visibility = View.VISIBLE
         start.view.bringToFront()
         handsFree.bringToFront()
-        start.focus()
         address.clearFocus()
         address.setText("")
+        start.focus()
         progress.visibility = View.INVISIBLE
     }
 
@@ -266,6 +290,7 @@ class Main : Activity() {
     private fun attach(tab: WebView) {
         page.removeAllViews()
         web = tab
+        tab.settings.textZoom = TextScale.webZoom
         page.addView(tab, -1, -1)
         page.addView(start.view, -1, -1)
         handsFree.reattach()
@@ -433,20 +458,69 @@ class Main : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            val key = event.keyCode
-            if (key == KeyEvent.KEYCODE_SEARCH) { startVoice(); return true }
-            if (atHome() && !address.hasFocus() && key in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
-                shortcuts.sites.getOrNull(key - KeyEvent.KEYCODE_1)?.let { load(it[1]); return true }
+        val left = Keypad.isLeftSoftKey(event)
+        if (left || Keypad.isRightSoftKey(event)) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                if (left) onBackPressed() else menu(fromKeys = true)
             }
-            if (event.isCtrlPressed && key == KeyEvent.KEYCODE_L) {
-                setFullscreen(false)
-                address.requestFocus()
-                address.selectAll()
-                return true
-            }
+            return true
         }
+        if (event.keyCode == KeyEvent.KEYCODE_CALL) {
+            return super.dispatchKeyEvent(KeyEvent(event.action, KeyEvent.KEYCODE_DPAD_CENTER))
+        }
+        if (onPage() && tabThroughPage(event)) return true
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && shortcutKey(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Whether a web page has the keys and no text field on it is being typed into. */
+    private fun onPage() = !atHome() && video == null && web.hasFocus() && !web.onCheckIsTextEditor()
+
+    /** Left and right step through the links and controls of a web page; up and down still scroll. */
+    private fun tabThroughPage(event: KeyEvent): Boolean {
+        val back = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+        if (!back && event.keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return false
+        val shift = if (back) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        web.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_TAB, 0, shift))
+        return true
+    }
+
+    private fun shortcutKey(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        if (key == KeyEvent.KEYCODE_SEARCH) { startVoice(); return true }
+        if (event.isCtrlPressed && key == KeyEvent.KEYCODE_L) { editAddress(); return true }
+        val digit = if (key in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) key - KeyEvent.KEYCODE_0 else -1
+        val typed = event.unicodeChar.toChar()
+        // * and # never start an address, so they work even in an empty address bar.
+        val step = when {
+            key == KeyEvent.KEYCODE_POUND || typed == '#' -> 1
+            key == KeyEvent.KEYCODE_STAR || typed == '*' -> -1
+            else -> 0
+        }
+        if (atHome()) {
+            if (step != 0 && address.text.isEmpty()) { start.jump(step); return true }
+            if (address.hasFocus() || digit < 0) return false
+            if (digit == 0) start.focus()
+            else shortcuts.sites.getOrNull(digit - 1)?.let { load(it[1]) }
+            return true
+        }
+        if (!onPage()) return false
+        when {
+            step > 0 -> web.pageDown(false)
+            step < 0 -> web.pageUp(false)
+            digit == 0 -> home()
+            digit in 1..6 -> tabs.getOrNull(digit - 1)?.let(::attach)
+            digit == 7 -> editAddress()
+            else -> return false
+        }
+        return true
+    }
+
+    private fun editAddress() {
+        setFullscreen(false)
+        address.requestFocus()
+        address.selectAll()
+        keyboard().showSoftInput(address, 0)
     }
 
     // Voice
@@ -490,10 +564,20 @@ class Main : Activity() {
 
     // Menu
 
-    private fun menu() {
+    /** The menu. Opened from the keys, it starts with what the bars offer to touch. */
+    private fun menu(fromKeys: Boolean = false) {
         val url = web.url
         val saved = prefs.getStringSet("saved", emptySet()).orEmpty().toMutableSet()
-        val choices = listOf(
+        val navigation: List<Pair<String, () -> Unit>> = if (!fromKeys) emptyList() else listOf(
+            "Back" to ::back,
+            "Home" to ::home,
+            "Search or enter address" to ::editAddress,
+            "Voice search" to ::startVoice,
+            "Tabs" to ::tabMenu,
+            "Reload" to { if (!atHome()) web.reload() },
+            "Forward" to { if (atHome() && web.url != null) reveal() else if (web.canGoForward()) web.goForward() }
+        )
+        val choices = navigation + listOf(
             "Check for updates" to { updates.show() },
             (if (offlineVoice.handsFreeActive()) "Stop hands-free session" else "Start hands-free session") to ::toggleHandsFree,
             (if (url in saved) "Remove bookmark" else "Bookmark page") to {
@@ -511,6 +595,7 @@ class Main : Activity() {
                 if (WebAddress.isValid(url)) getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("URL", url))
             },
+            "Text size" to { settings.textSize(::textSizeChanged) },
             "Zoom in" to { web.zoomIn(); Unit },
             "Zoom out" to { web.zoomOut(); Unit },
             "Find in page" to { web.showFindDialog(null, true); Unit },
@@ -532,11 +617,8 @@ class Main : Activity() {
     // Shortcuts and files
 
     private fun shortcutsChanged() {
-        page.removeView(start.view)
-        createHome()
-        page.addView(start.view, -1, -1)
-        handsFree.bringToFront()
-        home()
+        web.tag = true
+        rebuildHome()
     }
 
     private fun loadShortcuts(change: () -> Unit) {

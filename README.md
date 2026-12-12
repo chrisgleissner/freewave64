@@ -13,14 +13,17 @@ No unnecessary bells and whistles. Just the ones you actually want.
 
 🌐 [Homepage](https://chrisgleissner.github.io/freewave64/) · 📦 [Latest release](../../releases/latest) · 🧪 [Freshly baked daily APK](../../releases/download/daily/FreeWave64-daily.apk)
 
-## 📸 See it in action
+<p align="center">
+  <img src="docs/screenshots/demo.gif" width="300" alt="FreeWave 64 in use: jumping between colour-coded themes, voice search, changing the text size and opening a site">
+</p>
 
-<p>
-  <img src="docs/screenshots/start.png" width="180" alt="Start page">
-  <img src="docs/screenshots/shortcuts.png" width="180" alt="Themed shortcuts">
-  <img src="docs/screenshots/voice.png" width="180" alt="Voice search">
-  <img src="docs/screenshots/video.png" width="180" alt="Video search">
-  <img src="docs/screenshots/page.png" width="180" alt="Reading a page">
+Over a hundred hand-picked places to go: retro computing, art, nature and animals, world news, science, tech and the outdoors. Every theme has its own colour, the text grows as large as you like, and it feels just as at home under a thumb on glass as on real keys.
+
+<p align="center">
+  <img src="docs/screenshots/art.png" width="180" alt="Art and design shortcuts">
+  <img src="docs/screenshots/nature.png" width="180" alt="Nature and animals shortcuts">
+  <img src="docs/screenshots/large.png" width="180" alt="Large text in two columns">
+  <img src="docs/screenshots/speak.png" width="180" alt="Offline voice search">
 </p>
 
 ## 📱 Get on board
@@ -95,7 +98,9 @@ Wikipedia=wikipedia.org
 GitHub=github.com
 ```
 
-Start a line with `@Theme||` to put the shortcut under a heading, as the bundled list does.
+Start a line with `@Theme||` to put the shortcut under a heading, as the bundled list does. Each theme gets its own colour, in the order the themes appear.
+
+Text too small or too big? Tap **Aa** on the start page or choose **⋮ → Text size**. The start page, bars and web pages all follow it. The coloured strip at the top jumps between themes.
 
 To transfer a list by USB, copy it to your phone's **Downloads** folder and select **⋮ → Import shortcuts**.
 
