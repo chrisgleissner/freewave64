@@ -13,6 +13,16 @@ No unnecessary bells and whistles. Just the ones you actually want.
 
 🌐 [Homepage](https://chrisgleissner.github.io/freewave64/) · 📦 [Latest release](../../releases/latest) · 🧪 [Freshly baked daily APK](../../releases/download/daily/FreeWave64-daily.apk)
 
+## 📸 See it in action
+
+<p>
+  <img src="docs/screenshots/start.png" width="180" alt="Start page">
+  <img src="docs/screenshots/shortcuts.png" width="180" alt="Themed shortcuts">
+  <img src="docs/screenshots/voice.png" width="180" alt="Voice search">
+  <img src="docs/screenshots/video.png" width="180" alt="Video search">
+  <img src="docs/screenshots/page.png" width="180" alt="Reading a page">
+</p>
+
 ## 📱 Get on board
 
 Getting FreeWave onto your phone is considerably easier than learning to surf.
