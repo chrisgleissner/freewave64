@@ -55,3 +55,6 @@ updates with the same ID and key.
   with a video link or ID. It uses YouTube’s official embedded player.
 - A device can still restrict installation or access to particular websites.
   Each new app ID identifies a separate install. It does not guarantee access.
+
+FreeWave’s code and artwork are [0BSD](LICENSE). Reuse it however you like.
+[Third-party components keep their licenses](THIRD_PARTY_NOTICES.md).
