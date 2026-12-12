@@ -53,7 +53,7 @@ jobs:
           cat > build/daily-notes.md <<NOTES
           Built on $build_date UTC from $GITHUB_SHA.
 
-          App ID: `$app_id`
+          App ID: $app_id
 
           Each daily APK installs as its own copy. Use the regular release for updates
           that keep app data. Always follow your device's install prompts.
