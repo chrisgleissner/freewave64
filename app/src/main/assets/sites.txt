@@ -1,20 +1,53 @@
-Lemon64=www.lemon64.com
-YouTube=chrisgleissner.github.io/freewave64/watch.html
-Tagesschau=www.tagesschau.de
-The Guardian=www.theguardian.com/international
-Wikipedia=en.wikipedia.org
-Wikipedia DE=de.wikipedia.org
-Google Maps=www.google.com/maps/
-Google Search=www.google.com
-Translate=translate.google.com
-Gmail=mail.google.com
-Drive=drive.google.com
-Calendar=calendar.google.com
-BBC News=www.bbc.com/news
-DW Deutsch=www.dw.com/de
-C64 Wiki=www.c64-wiki.com
-Forum64=www.forum64.de
-GitHub=github.com
-DuckDuckGo=duckduckgo.com
-Amazon UK=www.amazon.co.uk
-eBay UK=www.ebay.co.uk
+# Format: @Theme|icon|Name=address. The first nine also open with keypad keys 1-9.
+@Commodore & Retro||Lemon64=www.lemon64.com
+@Commodore & Retro||Forum64=www.forum64.de
+@Commodore & Retro||C64 Wiki=www.c64-wiki.com
+@Commodore & Retro||CSDb=csdb.dk
+@Commodore & Retro||Commodore=commodore.net
+@Commodore & Retro||Ultimate 64=ultimate64.com
+@Commodore & Retro||Retro News=www.indieretronews.com
+@Commodore & Retro||HVSC=www.hvsc.c64.org
+
+@Watch & Listen||YouTube=chrisgleissner.github.io/freewave64/watch.html
+@Watch & Listen||Internet Archive=archive.org
+@Watch & Listen||DeepSID=deepsid.chordian.net
+@Watch & Listen||SLAY Radio=www.slayradio.org
+@Watch & Listen||C64 Remixes=remix.kwed.org
+@Watch & Listen||SomaFM=somafm.com
+@Watch & Listen||Radio Garden=radio.garden
+
+@News||BBC News=www.bbc.com/news
+@News||The Guardian=www.theguardian.com/international
+@News||Tagesschau=www.tagesschau.de
+@News||DW Deutsch=www.dw.com/de
+@News||Heise=www.heise.de
+@News||Ars Technica=arstechnica.com
+
+@Look it up||Wikipedia=en.wikipedia.org
+@Look it up||Wikipedia DE=de.wikipedia.org
+@Look it up||Google Search=www.google.com
+@Look it up||DuckDuckGo=duckduckgo.com
+@Look it up||Translate=translate.google.com
+@Look it up||LEO Dictionary=dict.leo.org
+@Look it up||Gutenberg=www.gutenberg.org
+
+@Out & About||Google Maps=www.google.com/maps/
+@Out & About||OpenStreetMap=www.openstreetmap.org
+@Out & About||Met Office=www.metoffice.gov.uk
+@Out & About||National Rail=www.nationalrail.co.uk
+@Out & About||TfL=tfl.gov.uk
+@Out & About||Deutsche Bahn=www.bahn.de
+
+@Mail & Files||Gmail=mail.google.com
+@Mail & Files||Calendar=calendar.google.com
+@Mail & Files||Drive=drive.google.com
+
+@Make & Code||GitHub=github.com
+@Make & Code||Stack Overflow=stackoverflow.com
+@Make & Code||Hackaday=hackaday.com
+@Make & Code||Raspberry Pi=www.raspberrypi.com
+
+@Shopping & Services||Amazon UK=www.amazon.co.uk
+@Shopping & Services||eBay UK=www.ebay.co.uk
+@Shopping & Services||GOV.UK=www.gov.uk
+@Shopping & Services||NHS=www.nhs.uk
