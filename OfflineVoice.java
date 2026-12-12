@@ -22,12 +22,24 @@ import android.os.SystemClock;
 
 final class OfflineVoice {
     static final int PERMISSION = 71;
+    static final int IMPORT_MODEL = 72;
+    static final String[] LANGUAGES = {
+        "English", "Español", "Français", "Deutsch", "Italiano", "Polski", "Português", "Nederlands"
+    };
     private static final String[] MODELS = {
-        "vosk-model-small-en-us-0.15", "vosk-model-small-de-0.15"
+        "vosk-model-small-en-us-0.15", "vosk-model-small-es-0.42", "vosk-model-small-fr-0.22",
+        "vosk-model-small-de-0.15", "vosk-model-small-it-0.22", "vosk-model-small-pl-0.22",
+        "vosk-model-small-pt-0.3", "vosk-model-small-nl-0.22"
     };
     private static final String[] HASHES = {
         "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
-        "b7e53c90b1f0a38456f4cd62b366ecd58803cd97cd42b06438e2c131713d5e43"
+        "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f",
+        "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad",
+        "b7e53c90b1f0a38456f4cd62b366ecd58803cd97cd42b06438e2c131713d5e43",
+        "9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267",
+        "c4cd16498ea544f446f9e9a55cbd602b71cfe5a2b6f2b0834d81e1b6fce15f0d",
+        "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7",
+        "039811c3b829de64e4f123a9f684a53784005b212a346ac0b899dc7efce2ed0a"
     };
     private final Main activity;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -64,25 +76,40 @@ final class OfflineVoice {
             return;
         }
         if (choice == 0) {
-            prepare();
+            prepare(null);
             return;
         }
-        new AlertDialog.Builder(activity).setTitle("Download offline speech model")
-            .setMessage("The language model uses about 40–45 MB of data. Audio stays on this device.")
-            .setNegativeButton("Cancel", null).setPositiveButton("Download", (d, w) -> prepare()).show();
+        new AlertDialog.Builder(activity).setTitle("Set up " + LANGUAGES[choice])
+            .setMessage("Download or import " + MODELS[choice] + ".zip once. Recognition runs offline.")
+            .setPositiveButton("Download", (d, w) -> prepare(null))
+            .setNeutralButton("Import ZIP", (d, w) -> importPicker())
+            .setNegativeButton("Cancel", null).show();
     }
 
-    private void prepare() {
+    private void importPicker() {
+        android.content.Intent picker = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*");
+        try { activity.startActivityForResult(picker, IMPORT_MODEL); }
+        catch (android.content.ActivityNotFoundException e) { message("No document picker installed."); }
+    }
+
+    void importModel(int selected, android.net.Uri uri) {
+        language = selected;
+        prepare(uri);
+    }
+
+    private void prepare(android.net.Uri uri) {
         File destination = directory();
         int selected = language;
         int token = ++generation;
-        dialog = new AlertDialog.Builder(activity).setTitle(selected == 0 ? "Preparing English voice input" : "Downloading speech model")
+        String title = selected == 0 || uri != null ? "Preparing offline model" : "Downloading speech model";
+        dialog = new AlertDialog.Builder(activity).setTitle(title)
             .setMessage("You can start recording after the model is ready.")
             .setNegativeButton("Cancel", (d,w) -> stop()).setOnCancelListener(d -> stop()).show();
         worker.execute(() -> {
             boolean success;
             try {
-                installModel(destination, selected, activity.getAssets());
+                installModel(destination, selected, activity, uri);
                 success = true;
             } catch (Exception e) { success = false; }
             boolean installed = success;
@@ -96,15 +123,21 @@ final class OfflineVoice {
         });
     }
 
-    private static void installModel(File destination, int selected, android.content.res.AssetManager assets) throws Exception {
+    private static void installModel(File destination, int selected, Main activity, android.net.Uri uri) throws Exception {
         if (destination.isDirectory()) return;
         File parent = destination.getParentFile();
         File zip = File.createTempFile("voice-", ".zip", parent);
         File staging = new File(parent, zip.getName() + ".unpacked");
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            if (selected == 0) {
-                try (InputStream in = assets.open(MODELS[selected] + ".zip");
+            if (uri != null) {
+                try (InputStream in = activity.getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(zip)) {
+                    if (in == null) throw new IOException("Cannot read model ZIP");
+                    copy(in, out, 64L * 1024 * 1024, digest);
+                }
+            } else if (selected == 0) {
+                try (InputStream in = activity.getAssets().open(MODELS[selected] + ".zip");
                      OutputStream out = new FileOutputStream(zip)) {
                     copy(in, out, 64L * 1024 * 1024, digest);
                 }

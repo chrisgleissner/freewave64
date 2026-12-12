@@ -5,20 +5,20 @@ choose Google or DuckDuckGo, and catch the next wave when you feel like it.
 
 **[Visit the FreeWave 64 homepage](https://chrisgleissner.github.io/freewave64/)**
 
-## Just want the app?
+## Download and install
 
-Open [Releases](../../releases/latest). Under **Assets**, download the file
-that ends in **.apk**. An APK is the installer for an Android app.
-Then follow [Install on your phone](#install-on-your-phone).
+**[Download today's APK](../../releases/download/daily/FreeWave64-daily.apk)**.
+No GitHub account or build tools are needed. An APK is an Android installer.
+Follow [Install on your phone](#install-on-your-phone) after downloading it.
 
-## Want a fresh copy without building it yourself?
+GitHub builds the daily APK with a new Android app ID, Java namespace and
+launcher suffix. It installs as a separate app each time, with its own
+bookmarks and preferences. Export your shortcuts if you want to bring them
+along when switching.
 
-[Download the daily APK](../../releases/download/daily/FreeWave64-daily.apk).
-GitHub builds it once a day with a new Android app ID and a matching launcher
-suffix. It has the same browser features, including offline English voice
-input. Each daily build installs as a separate app with its own data. Export
-your shortcuts before switching if you want to bring them along. Use the regular
-release for in-place updates that keep bookmarks, tabs, and preferences.
+If you want updates that keep your existing app data, open
+[Releases](../../releases/latest) and download the **.apk** under **Assets**.
+That is the regular release. Both types of APK are signed by FreeWave 64.
 
 ## Make your own copy with GitHub
 
@@ -163,16 +163,19 @@ entry is invalid.
 
 ## Media and voice
 
-Tap the **microphone beside Go** for offline English voice input. The
+Tap the big **Speak to search** button on the start screen for offline English voice input. The
 English [Vosk][models] model is included in the APK. No Wi-Fi, mobile data,
 or separate download is needed to recognize your speech, even on first use.
 Allow microphone access when asked, then say a site name or search. Tap
 **Done** to check the text before opening anything. Web searches and sites
 still need an internet connection.
 
-For German, choose **⋮ → Voice address or search → Deutsch → Offline
-(FreeWave)**. German needs a one-time model download. The separate Android
-recognizer option uses whichever recognizer your phone provides.
+Hold **Speak to search**, or choose **⋮ → Offline voice language**, to
+switch to Spanish, French, German, Italian, Polish, Portuguese or Dutch.
+Tap **Speak to search** again to set up the model. Choose **Download** for a
+one-time download, or get the matching ZIP from the [Vosk models page][models]
+on your computer, copy it over USB, and choose **Import ZIP**. You can use the
+language offline after setup.
 
 Choose **Read article aloud / Stop** to read selected text or the main article.
 This requires an Android TTS engine with an offline voice for the page language.

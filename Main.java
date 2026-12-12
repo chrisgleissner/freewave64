@@ -61,6 +61,7 @@ public class Main extends Activity {
     LinearLayout toolbar;
     boolean fullscreen;
     ScrollView start;
+    Button speak;
     LinearLayout errorPanel;
     final IdentityHashMap<WebView, PageFailure> failures = new IdentityHashMap<>();
 
@@ -129,7 +130,8 @@ public class Main extends Activity {
         web.setTag(Boolean.TRUE);
         updateError();
         start.setVisibility(View.VISIBLE);
-        start.bringToFront();start.scrollTo(0,0);start.requestFocus();
+        start.bringToFront();start.scrollTo(0,0);
+        speak.requestFocus();
         address.clearFocus();address.setText("");progress.setVisibility(View.INVISIBLE);
     }
     void createHome(){
@@ -138,6 +140,17 @@ public class Main extends Activity {
         LinearLayout grid=new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);grid.setPadding(dp(6),0,dp(6),dp(4));
         start.addView(grid);
+        speak = new Button(this);
+        speak.setAllCaps(false);
+        speak.setText("🎙  Speak to search");
+        speak.setTextSize(17);
+        speak.setTextColor(0xff112436);
+        speak.setBackgroundTintList(new android.content.res.ColorStateList(
+            new int[][]{{android.R.attr.state_focused}, {}}, new int[]{0xff9bf2e0, 0xff60bcb7}));
+        speak.setContentDescription("Speak to search offline. Hold to choose language.");
+        speak.setOnClickListener(v -> startVoice());
+        speak.setOnLongClickListener(v -> {voiceSettings(); return true;});
+        grid.addView(speak, -1, dp(58));
         LinearLayout search = row(grid);
         key(search, "Google", "Search Google", v -> quickSearch(1));
         key(search, "DuckDuckGo", "Search DuckDuckGo", v -> quickSearch(0));
@@ -218,11 +231,7 @@ public class Main extends Activity {
         });
         top.addView(address,new LinearLayout.LayoutParams(0,dp(44),6));
         key(top,"Go","Navigate",v->go());
-        key(top, "🎙", "Offline English voice search", v -> {
-            ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
-                .hideSoftInputFromWindow(address.getWindowToken(),0);
-            offlineVoice.select(0);
-        }).setTooltipText("Offline voice");
+        key(top, "🎙", "Offline voice search", v -> startVoice()).setTooltipText("Offline voice");
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         root.addView(progress,-1,dp(3));
         page=new FrameLayout(this);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));
@@ -540,7 +549,7 @@ public class Main extends Activity {
     void menu(){
         String url=web.getUrl();
         Set<String> saved=new LinkedHashSet<>(prefs.getStringSet("saved",new LinkedHashSet<>()));
-        String[] items={saved.contains(url)?"Remove bookmark":"Bookmark page","Bookmarks","Tab history","Copy address","Zoom in","Zoom out","Find in page","Voice address or search","Import shortcuts","Reset shortcuts","Full screen (Back to exit)","Search engine","Homepage","Edit shortcuts","Export shortcuts","Read article aloud / Stop"};
+        String[] items={saved.contains(url)?"Remove bookmark":"Bookmark page","Bookmarks","Tab history","Copy address","Zoom in","Zoom out","Find in page","Offline voice language","Import shortcuts","Reset shortcuts","Full screen (Back to exit)","Search engine","Homepage","Edit shortcuts","Export shortcuts","Read article aloud / Stop"};
         new AlertDialog.Builder(this).setItems(items,(d,i)->{
             if(i==0 && valid(url)){
                 if(!saved.remove(url))saved.add(url);
@@ -573,28 +582,19 @@ public class Main extends Activity {
             else if(i==15)readArticle();
         }).show();
     }
-    void voiceSettings() {
-        new AlertDialog.Builder(this).setTitle("Voice address or search")
-            .setItems(new String[]{"English", "Deutsch"}, (dialog, language) -> {
-                new AlertDialog.Builder(this).setTitle("Voice recognizer")
-                    .setItems(new String[]{"Offline (FreeWave)", "Android recognizer"}, (picker, engine) -> {
-                        if (engine == 0) offlineVoice.select(language);
-                        else systemVoice(language);
-                    }).show();
-            }).show();
+    void startVoice() {
+        ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+            .hideSoftInputFromWindow(address.getWindowToken(), 0);
+        offlineVoice.select(prefs.getInt("offlineLanguage", 0));
     }
 
-    void systemVoice(int language) {
-                Intent speech = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    android.speech.RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH);
-                speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, language == 0 ? "en-GB" : "de-DE");
-                speech.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-                try { startActivityForResult(speech, 42); }
-                catch (ActivityNotFoundException e) {
-                    new AlertDialog.Builder(this).setMessage("Install a compatible Android speech recognizer to use voice input.")
-                        .setPositiveButton("OK", null).show();
-                }
+    void voiceSettings() {
+        new AlertDialog.Builder(this).setTitle("Offline voice language")
+            .setSingleChoiceItems(OfflineVoice.LANGUAGES, prefs.getInt("offlineLanguage", 0), (dialog, language) -> {
+                prefs.edit().putInt("offlineLanguage", language).apply();
+                dialog.dismiss();
+                Toast.makeText(this, "Voice language: " + OfflineVoice.LANGUAGES[language], Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("Cancel", null).show();
     }
 
     String shortcutText() {
@@ -645,16 +645,15 @@ public class Main extends Activity {
             }
             return;
         }
-        if(request!=42 || result!=RESULT_OK || data==null)return;
-        ArrayList<String> phrases=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
-        if(phrases==null || phrases.isEmpty())return;
-        reviewVoice(phrases.get(0));
+        if (request == OfflineVoice.IMPORT_MODEL && result == RESULT_OK && data != null && data.getData() != null) {
+            offlineVoice.importModel(prefs.getInt("offlineLanguage", 0), data.getData());
+        }
     }
 
     void reviewVoice(String phrase) {
         setFullscreen(false);
         for(String[] site:sites)if(site[0].equalsIgnoreCase(phrase))phrase=site[1];
-        String candidate = phrase.replaceAll("(?iu)\\s+(dot|punkt)\\s+", ".");
+        String candidate = phrase.replaceAll("(?iu)\\s+(dot|punkt|punto|point|kropka|ponto)\\s+", ".");
         if (android.util.Patterns.WEB_URL.matcher(candidate).matches()) phrase = candidate;
         address.requestFocus();address.setText(phrase);address.setSelection(phrase.length());
     }
