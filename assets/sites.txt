@@ -16,3 +16,5 @@ C64 Wiki=www.c64-wiki.com
 Forum64=www.forum64.de
 GitHub=github.com
 DuckDuckGo=duckduckgo.com
+Amazon UK=www.amazon.co.uk
+eBay UK=www.ebay.co.uk
