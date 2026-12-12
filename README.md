@@ -1,45 +1,77 @@
 # 🏄 FreeWave 64
 
-A pocket Android browser with a retro shortcut grid. Tap a tile to catch
-the next wave, or type an address or search in the bar at the top.
+A pocket Android browser with a retro shortcut grid. Pick your own destinations,
+choose Google or DuckDuckGo, and catch the next wave when you feel like it.
 
-## Get it on your phone
+**[Visit the FreeWave 64 homepage](https://chrisgleissner.github.io/freewave64/)**
 
-1. Open [Releases](../../releases/latest) and download the file ending in
-   **.apk**. The **.sha256** file is for anyone who wants to verify the download.
-2. If you downloaded the APK on your computer, connect your phone by USB,
-   choose **File transfer** on the phone, and copy the APK to **Downloads**.
-3. On the phone, open **Files** or **Downloads**, select the APK, and tap
-   **Install**. Some Android devices ask you to allow that file app to install
-   APKs. Only enable it if you trust the download. You can turn it off afterward.
-4. Open **FreeWave 64** from your app launcher. Tap a tile or type a site or
-   search at the top. On the start screen, type what you want to find and
-   tap **Google** or **DuckDuckGo**. Use **⌂** to get back to the start screen.
+## Just want the app?
 
-Use the next APK from Releases to update a release installation. If Android
-reports a different signature, see **Release signing** below before removing
-the installed copy. Device policies and network restrictions still apply.
+Open [Releases](../../releases/latest). Under **Assets**, download the file
+that ends in **.apk**. An APK is the installer for an Android app.
+Then follow [Install on your phone](#install-on-your-phone).
 
 ## Make your own copy with GitHub
 
-You can pick a new Android app ID to install an independent copy alongside
-another build. Each ID gets its own tabs, bookmarks and shortcuts.
+You need a free GitHub account, a web browser, and a phone that allows Android
+APK installs. GitHub does the building for you.
 
-1. Sign in to GitHub and **fork** this repository if your access permits it.
-   In your copy, open **Actions** and enable workflows if GitHub asks.
-2. Open the **Build APK** workflow. Choose **Run workflow**, then enter an
-   app ID such as `com.jamie.freewave64`. Use at least two dot-separated
-   parts. Start each part with a letter, then use letters, digits or underscores.
-3. Choose **Run workflow** again. When the run turns green, open it, scroll
-   to **Artifacts** and download the FreeWave64 ZIP.
-4. Unzip it on your computer to get the APK, then follow the phone
-   installation steps above.
+### 1. Make a copy of this repository
 
-The Actions build uses a temporary signing key. For a copy you plan to keep
-updating, build with the same local key each time. Set
-`FREEWAVE_APP_ID=com.jamie.freewave64` when running `bash build.sh`. Keep the
-app ID and signing key consistent across updates. This repository is private,
-so you need GitHub access to it to use these instructions.
+1. Sign in to [GitHub](https://github.com/).
+2. Click **Fork** at the top of this repository, then click **Create fork**.
+   A fork is a copy under your GitHub account. Its address should start with
+   your GitHub username, followed by `/freewave64`.
+3. In your copy, click the **Actions** tab. If you see **I understand my
+   workflows, go ahead and enable them**, click it.
+
+### 2. Name your copy and start the build
+
+1. Under **Actions**, select **Build APK** in the left sidebar.
+2. Click **Run workflow** on the right. Leave the branch set to **main**.
+3. In the app ID box, type a name such as `com.grandma.freewave64`.
+   An app ID is Android's internal name for your copy. Use at least two
+   parts separated by dots. Start each part with a letter. The rest can be
+   letters, numbers or underscores. Skip spaces and hyphens.
+4. Click the green **Run workflow** button inside the form. Refresh the page
+   if the new run takes a moment to appear.
+
+A different app ID gives your copy its own bookmarks, tabs and shortcuts.
+The launcher label stays **FreeWave 64**, so two copies may look alike in
+the app list.
+
+### 3. Download your installer
+
+1. Open the newest **Build APK** run. Wait for the green check mark.
+2. Scroll to **Artifacts** near the bottom and click the item ending in
+   **-debug**. GitHub downloads a ZIP file. Stay signed in to see the download.
+3. Open the ZIP and choose **Extract** or **Unzip**. Inside, find
+   **FreeWave64-… .apk**. Use the APK for installation. The checksum file is
+   optional.
+
+If the run shows a red X, open it and select the **apk** job to find the
+failed step. If there is no **Run workflow** button, check that you are
+signed in and looking at your fork with Actions enabled.
+
+## Install on your phone
+
+1. If the APK is on your computer, plug your phone in with a USB data cable.
+   Unlock the phone, choose **File transfer** when prompted, and copy the
+   APK to the phone's **Downloads** folder. If you downloaded it directly
+   on the phone, it may already be there.
+2. Open the phone's **Files** app, go to **Downloads**, tap the APK and
+   choose **Install**. If Android asks you to let Files install an APK,
+   follow the phone's prompt only if you trust the file. You can turn that
+   permission off afterward.
+3. Open **FreeWave 64** from the app launcher. Type in the address bar and
+   tap **Google** or **DuckDuckGo**, or pick a shortcut tile.
+
+Your phone decides which apps and sites it allows. If the phone rejects the
+file, a different app ID does not guarantee it will install. If Android
+reports a signature conflict, keep the existing app installed if you want
+to keep its data. GitHub gives each custom Actions build a temporary debug
+key. For repeat updates, use [the same signing key](#release-signing) and
+app ID when building locally.
 
 ## Choose your waves
 
@@ -117,7 +149,7 @@ Android's Download Manager without forwarding WebView login cookies.
 
 ## Release signing
 
-Push a tag matching the manifest version, such as `v1.6`, to publish an APK
+Push a tag matching the manifest version, such as `v1.7`, to publish an APK
 and checksum in GitHub Releases. The tag workflow requires the
 `FREEWAVE_KEYSTORE_BASE64`, `FREEWAVE_STORE_PASSWORD` and
 `FREEWAVE_KEY_PASSWORD` secrets and the `FREEWAVE_KEY_ALIAS` variable.
