@@ -1,24 +1,78 @@
 name: Build APK
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.value }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - name: Prepare SDK and temporary debug key
+      - name: Prepare Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - name: Read version
+        id: version
+        run: sed -n 's/.*android:versionName="\([0-9.]*\)".*/value=\1/p' AndroidManifest.xml >> "$GITHUB_OUTPUT"
+      - name: Build debug APK
+        if: github.ref_type != 'tag'
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           mkdir -p ~/.android
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 365 -dname "CN=FreeWave CI"
-      - run: bash build.sh
+          bash build.sh
+      - name: Build signed release APK
+        if: github.ref_type == 'tag'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FREEWAVE_KEYSTORE_BASE64 }}
+          FREEWAVE_STORE_PASSWORD: ${{ secrets.FREEWAVE_STORE_PASSWORD }}
+          FREEWAVE_KEY_PASSWORD: ${{ secrets.FREEWAVE_KEY_PASSWORD }}
+          FREEWAVE_KEY_ALIAS: ${{ vars.FREEWAVE_KEY_ALIAS }}
+          BUILD_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" == "v$BUILD_VERSION" ]]
+          : "${KEYSTORE_BASE64:?Configure the release keystore secret first}"
+          umask 077
+          export FREEWAVE_KEYSTORE
+          FREEWAVE_KEYSTORE="$(mktemp)"
+          trap 'rm -f "$FREEWAVE_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$FREEWAVE_KEYSTORE"
+          unset KEYSTORE_BASE64
+          bash build.sh
+      - name: Name and checksum APK
+        env:
+          BUILD_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          cd build
+          mv FreeWave64.apk "FreeWave64-$BUILD_VERSION.apk"
+          sha256sum "FreeWave64-$BUILD_VERSION.apk" > "FreeWave64-$BUILD_VERSION.sha256"
       - uses: actions/upload-artifact@v6
         with:
-          name: FreeWave64-debug
-          path: build/FreeWave64.apk
+          name: FreeWave64-${{ steps.version.outputs.value }}-${{ github.ref_type == 'tag' && 'release' || 'debug' }}
+          path: |
+            build/FreeWave64-*.apk
+            build/FreeWave64-*.sha256
           if-no-files-found: error
+  release:
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: FreeWave64-${{ needs.apk.outputs.version }}-release
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes FreeWave64-*.apk FreeWave64-*.sha256

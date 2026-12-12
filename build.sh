@@ -1,16 +1,40 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"
-mkdir -p build/classes build/tests
+mkdir -p build/classes build/tests build/deps build/dex
 javac --release 8 -d build/tests Sites.java CheckSites.java
 java -ea -cp build/tests uk.gleissner.webstarter.CheckSites assets/sites.txt
+
+fetch_aar() {
+    local url=$1 checksum=$2 target="build/deps/${1##*/}"
+    if [[ ! -f "$target" ]] || ! printf '%s  %s\n' "$checksum" "$target" | sha256sum --check --status; then
+        curl --fail --silent --show-error --location --retry 2 "$url" --output "$target.tmp"
+        printf '%s  %s\n' "$checksum" "$target.tmp" | sha256sum --check --status
+        mv "$target.tmp" "$target"
+    fi
+    unzip -p "$target" classes.jar > "${target%.aar}.jar"
+}
+
+fetch_aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar \
+    ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad
+fetch_aar https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.18.1/jna-5.18.1.aar \
+    7f053e3ec99e14dd71259c82c1c8a02738d64a13c31226b2acc170f3060951e0
+
 cd build
-javac --release 8 -cp "$jar" -d classes ../Main.java ../Sites.java
-d8 --lib "$jar" --min-api 26 classes/uk/gleissner/webstarter/*.class
-aapt package -S ../res -A ../assets -f -M ../AndroidManifest.xml -I "$jar" -F unsigned.apk
-aapt add unsigned.apk classes.dex
+vosk=deps/vosk-android-0.3.75.jar
+jna=deps/jna-5.18.1.jar
+javac --release 8 -cp "$jar:$vosk:$jna" -d classes ../Main.java ../Sites.java ../OfflineVoice.java
+d8 --lib "$jar" --min-api 26 --output dex classes/uk/gleissner/webstarter/*.class "$vosk" "$jna"
+aapt package -S ../res -A ../assets -f -M ../AndroidManifest.xml -I "$jar" -F resources.apk
+python3 ../package_apk.py
 zipalign -f 4 unsigned.apk aligned.apk
-apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out FreeWave64.apk aligned.apk
+if [[ -n "${FREEWAVE_KEYSTORE:-}" ]]; then
+    apksigner sign --ks "$FREEWAVE_KEYSTORE" --ks-key-alias "$FREEWAVE_KEY_ALIAS" \
+        --ks-pass env:FREEWAVE_STORE_PASSWORD --key-pass env:FREEWAVE_KEY_PASSWORD \
+        --out FreeWave64.apk aligned.apk
+else
+    apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out FreeWave64.apk aligned.apk
+fi
 apksigner verify FreeWave64.apk

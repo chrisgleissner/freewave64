@@ -17,7 +17,16 @@ final class Sites {
             if (uri.getHost() == null || uri.getUserInfo() != null ||
                 !("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())))
                 throw new IllegalArgumentException();
-            rows.add(new String[]{parts[0].trim(), url});
+            String label = parts[0].trim();
+            String category = "", icon = "";
+            if (label.startsWith("@") && label.chars().filter(c -> c == '|').count() == 2) {
+                String[] fields = label.substring(1).split("\\|", -1);
+                category = fields[0].trim();
+                icon = fields[1].trim();
+                label = fields[2].trim();
+                if (label.isEmpty()) throw new IllegalArgumentException();
+            }
+            rows.add(new String[]{label, url, category, icon});
         }
         if (rows.isEmpty() || rows.size() > 64) throw new IllegalArgumentException();
         return rows.toArray(new String[0][]);

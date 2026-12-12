@@ -51,6 +51,7 @@ public class Main extends Activity {
         "https://en.wikipedia.org/w/index.php?search="
     };
     static final int MAX_TABS = 8;
+    OfflineVoice offlineVoice;
     View video;
     WebChromeClient.CustomViewCallback videoCallback;
     android.speech.tts.TextToSpeech reader;
@@ -138,11 +139,24 @@ public class Main extends Activity {
         grid.setOrientation(LinearLayout.VERTICAL);grid.setPadding(dp(6),0,dp(6),dp(4));
         start.addView(grid);
         LinearLayout r=null;
+        int column = 0;
+        String category = "";
         for(int i=0;i<sites.length;i++){
-            if(i%2==0)r=row(grid);
             String[] site=sites[i];
+            if (!site[2].equals(category)) {
+                category = site[2];
+                column = 0;
+                if (!category.isEmpty()) {
+                    TextView heading = new TextView(this);
+                    heading.setText(category);
+                    heading.setTextColor(0xffa8b7f3);
+                    heading.setPadding(dp(5), dp(8), 0, 0);
+                    grid.addView(heading);
+                }
+            }
+            if (column++ % 2 == 0) r=row(grid);
             Button b=new Button(this);
-            b.setAllCaps(false);b.setTextSize(15);b.setText(site[0]);b.setPadding(0,0,0,0);
+            b.setAllCaps(false);b.setTextSize(15);b.setText(site[3].isEmpty() ? site[0] : site[3] + " " + site[0]);b.setPadding(0,0,0,0);
             b.setTextColor(0xfff3fbff);
             b.setBackgroundTintList(new android.content.res.ColorStateList(new int[][]{
                 {android.R.attr.state_pressed},{android.R.attr.state_focused},{}},
@@ -178,6 +192,7 @@ public class Main extends Activity {
     }
     public void onCreate(Bundle state){
         super.onCreate(state);
+        offlineVoice = new OfflineVoice(this);
         prefs=getPreferences(0);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xff102436);
@@ -316,7 +331,19 @@ public class Main extends Activity {
         show(tabs.get(Math.max(0, Math.min(count - 1, prefs.getInt("selectedTab", 0)))));
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        offlineVoice.resume();
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == OfflineVoice.PERMISSION) offlineVoice.permissionResult(results.length > 0
+            && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
+    }
+
     @Override protected void onPause() {
+        offlineVoice.pause();
         ArrayList<String> urls = new ArrayList<>();
         for (WebView tab : tabs) {
             String url = tab.getUrl();
@@ -530,6 +557,15 @@ public class Main extends Activity {
     void voiceSettings() {
         new AlertDialog.Builder(this).setTitle("Voice address or search")
             .setItems(new String[]{"English", "Deutsch"}, (dialog, language) -> {
+                new AlertDialog.Builder(this).setTitle("Voice recognizer")
+                    .setItems(new String[]{"Offline (FreeWave)", "Android recognizer"}, (picker, engine) -> {
+                        if (engine == 0) offlineVoice.select(language);
+                        else systemVoice(language);
+                    }).show();
+            }).show();
+    }
+
+    void systemVoice(int language) {
                 Intent speech = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     android.speech.RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH);
@@ -540,12 +576,15 @@ public class Main extends Activity {
                     new AlertDialog.Builder(this).setMessage("Install a compatible Android speech recognizer to use voice input.")
                         .setPositiveButton("OK", null).show();
                 }
-            }).show();
     }
 
     String shortcutText() {
         StringBuilder text = new StringBuilder();
-        for (String[] site : sites) text.append(site[0]).append('=').append(site[1]).append('\n');
+        for (String[] site : sites) {
+            if (!site[2].isEmpty() || !site[3].isEmpty())
+                text.append('@').append(site[2]).append('|').append(site[3]).append('|');
+            text.append(site[0]).append('=').append(site[1]).append('\n');
+        }
         return text.toString();
     }
 
@@ -590,7 +629,11 @@ public class Main extends Activity {
         if(request!=42 || result!=RESULT_OK || data==null)return;
         ArrayList<String> phrases=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
         if(phrases==null || phrases.isEmpty())return;
-        String phrase=phrases.get(0);
+        reviewVoice(phrases.get(0));
+    }
+
+    void reviewVoice(String phrase) {
+        setFullscreen(false);
         for(String[] site:sites)if(site[0].equalsIgnoreCase(phrase))phrase=site[1];
         String candidate = phrase.replaceAll("(?iu)\\s+(dot|punkt)\\s+", ".");
         if (android.util.Patterns.WEB_URL.matcher(candidate).matches()) phrase = candidate;
@@ -603,5 +646,5 @@ public class Main extends Activity {
         else if(!atHome())back();
         else if(tabs.size()>1)closeTab();else super.onBackPressed();
     }
-    protected void onDestroy(){if(reader!=null)reader.shutdown();page.removeAllViews();for(WebView w:tabs)w.destroy();super.onDestroy();}
+    protected void onDestroy(){offlineVoice.destroy();if(reader!=null)reader.shutdown();page.removeAllViews();for(WebView w:tabs)w.destroy();super.onDestroy();}
 }
