@@ -74,3 +74,10 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14
   nav { gap: 16px; }
   .cards { grid-template-columns: 1fr; }
 }
+.watch { max-width: 740px; padding-block: 36px; }
+.watch h1 { font-size: clamp(2.4rem, 7vw, 4rem); }
+.watch form { margin-block: 20px; }
+.watch label { display: block; margin-bottom: 6px; font-weight: 700; }
+.watch-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.watch-controls input { flex: 1; min-width: min(220px, 100%); padding: 10px; font: inherit; border: 1px solid var(--line); border-radius: 5px; background: #21294b; color: var(--ink); }
+.watch iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; margin-top: 6px; }

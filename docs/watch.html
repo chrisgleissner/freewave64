@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Watch a video · FreeWave 64</title>
+  <link rel="icon" href="freewave.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="watch.js" defer></script>
+</head>
+<body>
+  <header class="masthead wrap"><a class="brand" href="./"><img src="freewave.png" alt="" width="44" height="44"> FreeWave <span>64</span></a></header>
+  <main class="wrap watch">
+    <h1>Watch a video</h1>
+    <p>Paste a YouTube link or video ID to try YouTube’s privacy-enhanced player. Playback depends on the video owner, your browser and your network.</p>
+    <form id="watch-form">
+      <label for="video">YouTube link or ID</label>
+      <div class="watch-controls">
+        <input id="video" name="video" type="text" required maxlength="512" autocomplete="off" spellcheck="false">
+        <button class="button primary">Load player</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <div id="player"></div>
+  </main>
+</body>
+</html>
