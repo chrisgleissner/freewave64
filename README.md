@@ -85,6 +85,8 @@ Wikipedia=wikipedia.org
 GitHub=github.com
 ```
 
+Start a line with `@Theme||` to put the shortcut under a heading, as the bundled list does.
+
 To transfer a list by USB, copy it to your phone's **Downloads** folder and select **⋮ → Import shortcuts**.
 
 No elaborate configuration ceremony required.
