@@ -1,0 +1,24 @@
+name: Build APK
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare SDK and temporary debug key
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          mkdir -p ~/.android
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 365 -dname "CN=FreeWave CI"
+      - run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FreeWave64-debug
+          path: build/FreeWave64.apk
+          if-no-files-found: error

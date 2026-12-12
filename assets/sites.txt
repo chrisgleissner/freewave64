@@ -1,0 +1,12 @@
+Lemon64=www.lemon64.com
+YouTube=m.youtube.com
+Tagesschau=www.tagesschau.de
+The Guardian=www.theguardian.com/international
+Wikipedia=en.wikipedia.org
+Wikipedia DE=de.wikipedia.org
+BBC News=www.bbc.com/news
+DW Deutsch=www.dw.com/de
+C64 Wiki=www.c64-wiki.com
+Forum64=www.forum64.de
+GitHub=github.com
+DuckDuckGo=duckduckgo.com
