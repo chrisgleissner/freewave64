@@ -29,7 +29,7 @@ app and starts with its own bookmarks and shortcuts.
 Tap **Speak to open or search** once. When it says **Speak now**, say
 **“Lemon64”** or **“menu for [restaurant name]”**, then pause. FreeWave opens
 a matching shortcut or searches for what you said. Try **“video on how to
-fix a leaking tap”**, then **“play first result”**. Tap **Edit first** while
+fix a leaking tap”**, then **“play first result”**. Say **“play Tracy Chapman Fast Car”** to try the closest video match. Tap **Edit first** while
 listening if you want to check the text yourself.
 
 For several commands without touching the screen, choose **⋮ → Start

@@ -47,6 +47,8 @@ class Main : Activity() {
     private var handsFreeStatus: Button? = null
     private var beforeVideoFullscreen = false
     private var pendingAutoplay: String? = null
+    private data class VideoRequest(val tab: WebView, val query: String)
+    private var requestedVideo: VideoRequest? = null
     private var reader: TextToSpeech? = null
     private var readerReady = false
 
@@ -255,7 +257,7 @@ class Main : Activity() {
         })
     }
 
-    private fun load(url: String?, autoplay: Boolean = false) {
+    private fun load(url: String?, autoplay: Boolean = false, matchVideo: String? = null) {
         if (!valid(url)) return
         val request = requireNotNull(url)
         val target = VideoLinks.id(request)?.let { VideoLinks.player(it) } ?: request
@@ -263,6 +265,7 @@ class Main : Activity() {
         reveal()
         keyboard().hideSoftInputFromWindow(address.windowToken, 0)
         address.setText(target)
+        requestedVideo = matchVideo?.let { VideoRequest(web, it) }
         pendingAutoplay = target.takeIf { autoplay && VideoLinks.isAutoplay(it) }
         web.settings.mediaPlaybackRequiresUserGesture = pendingAutoplay == null
         web.loadUrl(target)
@@ -331,7 +334,20 @@ class Main : Activity() {
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 if (view === web) refresh()
             }
-            override fun onPageFinished(view: WebView, url: String) { if (view === web) refresh() }
+            override fun onPageFinished(view: WebView, url: String) {
+                if (view !== web) return
+                refresh()
+                val request = requestedVideo ?: return
+                if (request.tab === view && VideoLinks.searchQuery(url) == request.query) {
+                    view.postDelayed({
+                        if (requestedVideo === request && view === web &&
+                            VideoLinks.searchQuery(view.url) == request.query) {
+                            requestedVideo = null
+                            playFirstVideo(request.query)
+                        }
+                    }, 700)
+                }
+            }
         }
         tab.webChromeClient = object : WebChromeClient() {
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
@@ -521,6 +537,9 @@ class Main : Activity() {
         val query = VoiceQuery.spokenAddress(VoiceQuery.query(phrase))
         if (query.isEmpty()) return
         val videoSearch = VideoLinks.spokenSearch(phrase)
+        val videoToPlay = VideoLinks.playQuery(phrase) ?: query.takeIf {
+            (VideoLinks.isPlayerPage(web.url) || VideoLinks.isSearchPage(web.url)) && !atHome()
+        }
         when {
             editFirst -> {
                 val review = match ?: query
@@ -530,26 +549,33 @@ class Main : Activity() {
             }
             match != null -> load(match)
             VideoLinks.isPlayFirst(phrase) -> playFirstVideo()
+            videoToPlay != null -> load(VideoLinks.search(videoToPlay), matchVideo = videoToPlay)
             videoSearch != null -> load(VideoLinks.search(videoSearch))
             else -> { address.setText(query); go() }
         }
     }
 
-    private fun playFirstVideo() {
+    private fun playFirstVideo(query: String? = null) {
         val tab = web
         if (atHome() || !VideoLinks.isSearchPage(tab.url)) {
             toast("Search for videos before asking to play a result.")
             return
         }
-        tab.evaluateJavascript(
-            "JSON.stringify(Array.from(document.querySelectorAll('a[href]')).slice(0,300).map(a=>a.href))"
-        ) { encoded ->
+        val script = """JSON.stringify(Array.from(
+            document.querySelectorAll('a[href], [data-url]')
+        ).slice(0,300).map(a=>[a.href || a.getAttribute('data-url') || '',
+            [a.innerText, a.getAttribute('aria-label'), a.getAttribute('title')].filter(Boolean).join(' ')]))"""
+        tab.evaluateJavascript(script) { encoded ->
             if (tab !== web || !hasWindowFocus()) return@evaluateJavascript
             val id = runCatching {
-                val urls = JSONArray(JSONArray("[$encoded]").getString(0))
-                (0 until urls.length()).firstNotNullOfOrNull { VideoLinks.id(urls.getString(it)) }
+                val entries = JSONArray(JSONArray("[$encoded]").getString(0))
+                val links = (0 until entries.length()).map { index ->
+                    val entry = entries.getJSONArray(index)
+                    entry.getString(0) to entry.getString(1)
+                }
+                VideoLinks.bestMatch(query, links)
             }.getOrNull()
-            if (id == null) toast("No playable video link found. Try selecting a result.")
+            if (id == null) toast("No clear playable match. The search results are still open.")
             else load(VideoLinks.player(id, autoplay = true), autoplay = true)
         }
     }
