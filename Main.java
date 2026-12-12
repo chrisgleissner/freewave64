@@ -12,6 +12,7 @@ import android.app.AlertDialog;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.IdentityHashMap;
 
 public class Main extends Activity {
     String[][] sites;
@@ -38,8 +39,73 @@ public class Main extends Activity {
         }catch(Exception e){Toast.makeText(this,"Cannot read shortcuts. Use Name=example.org, one per line.",1).show();}
     }
     ScrollView start;
+    LinearLayout errorPanel;
+    final IdentityHashMap<WebView, PageFailure> failures = new IdentityHashMap<>();
+
+    private static final class PageFailure {
+        final String url;
+        final String message;
+        PageFailure(String url, String message) {
+            this.url = url;
+            this.message = message;
+        }
+    }
+
+    void updateError() {
+        if (errorPanel != null) {
+            page.removeView(errorPanel);
+            errorPanel = null;
+        }
+        PageFailure failure = failures.get(web);
+        if (atHome() || failure == null) return;
+        errorPanel = new LinearLayout(this);
+        errorPanel.setOrientation(LinearLayout.VERTICAL);
+        errorPanel.setPadding(dp(12), dp(12), dp(12), dp(12));
+        errorPanel.setBackgroundColor(0xff102436);
+        TextView message = new TextView(this);
+        message.setText(failure.message);
+        message.setTextSize(16);
+        message.setTextColor(0xfff3fbff);
+        errorPanel.addView(message);
+        LinearLayout actions = row(errorPanel);
+        key(actions, "Retry", "Retry page", v -> load(failure.url));
+        key(actions, "Edit", "Edit address", v -> {
+            address.setText(failure.url);
+            address.requestFocus();
+            address.selectAll();
+        });
+        key(actions, "Home", "Home", v -> home());
+        page.addView(errorPanel, -1, -1);
+        actions.getChildAt(0).requestFocus();
+    }
+
+    void recordFailure(WebView view, String url, String message) {
+        if (!valid(url)) return;
+        failures.put(view, new PageFailure(url, message));
+        if (view == web && !atHome()) {
+            updateError();
+            update();
+        }
+    }
+
+    String describeError(int code) {
+        switch (code) {
+            case WebViewClient.ERROR_HOST_LOOKUP:
+                return "Could not find this website. Check the address and your network settings.";
+            case WebViewClient.ERROR_FAILED_SSL_HANDSHAKE:
+                return "Could not establish a secure connection. Check the device clock and try again.";
+            case WebViewClient.ERROR_CONNECT:
+            case WebViewClient.ERROR_IO:
+                return "Could not connect to this website. Check your network connection.";
+            case WebViewClient.ERROR_TIMEOUT:
+                return "The website took too long to respond.";
+            default:
+                return "This page could not be loaded.";
+        }
+    }
     void home(){
         web.setTag(Boolean.TRUE);
+        updateError();
         start.setVisibility(View.VISIBLE);
         start.bringToFront();start.scrollTo(0,0);start.requestFocus();
         address.clearFocus();address.setText("");progress.setVisibility(View.INVISIBLE);
@@ -65,7 +131,7 @@ public class Main extends Activity {
         }
     }
     boolean atHome(){return Boolean.TRUE.equals(web.getTag());}
-    void reveal(){web.setTag(null);start.setVisibility(View.GONE);web.requestFocus();update();}
+    void reveal(){web.setTag(null);start.setVisibility(View.GONE);web.requestFocus();updateError();update();}
     void back(){
         if(atHome() && web.getUrl()!=null)reveal();
         else if(web.canGoBack())web.goBack();
@@ -119,7 +185,7 @@ public class Main extends Activity {
         LinearLayout bar=row(root);
         key(bar,"←","Back",v->{back();});
         key(bar,"→","Forward",v->{if(atHome() && web.getUrl()!=null)reveal();else if(web.canGoForward())web.goForward();});
-        reload=key(bar,"↻","Reload or stop",v->{if(atHome())home();else if(web.getProgress()<100)web.stopLoading();else web.reload();});
+        reload=key(bar,"↻","Reload or stop",v->{if(atHome())home();else if(failures.containsKey(web))load(failures.get(web).url);else if(web.getProgress()<100)web.stopLoading();else web.reload();});
         key(bar,"⌂","Home",v->home());
         count=key(bar,"1","Tabs",v->tabMenu());
         key(bar,"⋮","Menu",v->menu());
@@ -145,13 +211,18 @@ public class Main extends Activity {
     }
     void load(String s){
         if(!valid(s))return;
+        failures.remove(web);
         reveal();
         ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);
         address.setText(s);web.loadUrl(s);
     }
     void update(){
         if(atHome())return;
-        if(!address.hasFocus()){address.setText(web.getUrl());address.setSelection(0);}
+        if (!address.hasFocus()) {
+            PageFailure failure = failures.get(web);
+            address.setText(failure == null ? web.getUrl() : failure.url);
+            address.setSelection(0);
+        }
         int p=web.getProgress();progress.setProgress(p);reload.setText(p<100?"×":"↻");
         progress.setVisibility(p<100?View.VISIBLE:View.INVISIBLE);
     }
@@ -167,6 +238,18 @@ public class Main extends Activity {
         s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);
         s.setUseWideViewPort(true);s.setLoadWithOverviewMode(true);
         w.setWebViewClient(new WebViewClient(){
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                if (failures.remove(v) != null && v == web) updateError();
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame())
+                    recordFailure(v, request.getUrl().toString(), describeError(error.getErrorCode()));
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest request, WebResourceResponse response) {
+                int status = response.getStatusCode();
+                if (request.isForMainFrame() && status >= 500)
+                    recordFailure(v, request.getUrl().toString(), "The website reported a server error (" + status + ").");
+            }
             public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 return r.isForMainFrame()&&!valid(r.getUrl().toString());
             }
@@ -194,6 +277,7 @@ public class Main extends Activity {
     void closeTab(){
         WebView old=web;int index=tabs.indexOf(old);tabs.remove(old);
         if(tabs.isEmpty())newTab(null);else show(tabs.get(Math.max(0,index-1)));
+        failures.remove(old);
         old.destroy();
     }
     void menu(){
