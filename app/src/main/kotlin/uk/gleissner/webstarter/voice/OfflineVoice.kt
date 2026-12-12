@@ -1,31 +1,27 @@
-package uk.gleissner.webstarter
+package uk.gleissner.webstarter.voice
 
 import android.Manifest
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioFormat
 import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
-import java.io.*
-import java.net.URL
-import java.security.MessageDigest
-import java.util.Locale
+import java.io.IOException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
-import java.util.zip.ZipInputStream
-import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
+import uk.gleissner.webstarter.Main
+import uk.gleissner.webstarter.ui.microphoneIcon
 
 internal class OfflineVoice(private val activity: Main) {
+    private val installer = ModelInstaller(activity)
     private val worker = Executors.newSingleThreadExecutor()
     private val audioWorker = Executors.newSingleThreadExecutor()
     private var warmed: Future<Model>? = null
@@ -75,7 +71,7 @@ internal class OfflineVoice(private val activity: Main) {
         worker.shutdown()
     }
 
-    private fun directory(index: Int) = File(activity.filesDir, models[index].name)
+    private fun directory(index: Int) = installer.directory(SpeechModel.ALL[index])
 
     private fun retire(future: Future<Model>?) {
         if (future == null) return
@@ -92,7 +88,7 @@ internal class OfflineVoice(private val activity: Main) {
         warmLanguage = selected
         val destination = directory(selected)
         return worker.submit<Model> {
-            if (selected == 0 && !destination.isDirectory) installModel(destination, selected, null)
+            if (selected == 0 && !destination.isDirectory) installer.install(SpeechModel.ALL[selected], null)
             Model(destination.absolutePath)
         }.also { warmed = it }
     }
@@ -103,7 +99,7 @@ internal class OfflineVoice(private val activity: Main) {
             checkPermission()
             return
         }
-        val model = models[choice]
+        val model = SpeechModel.ALL[choice]
         AlertDialog.Builder(activity).setTitle("Set up ${model.label}")
             .setMessage("Download or import ${model.name}.zip once. Recognition runs offline.")
             .setPositiveButton("Download") { _, _ -> prepare(null) }
@@ -130,77 +126,13 @@ internal class OfflineVoice(private val activity: Main) {
             .setMessage("This is a one-time setup for this language.")
             .setNegativeButton("Cancel") { _, _ -> stop() }.setOnCancelListener { stop() }.show()
         worker.execute {
-            val installed = runCatching { installModel(directory(selected), selected, uri) }.isSuccess
+            val installed = runCatching { installer.install(SpeechModel.ALL[selected], uri) }.isSuccess
             activity.runOnUiThread {
                 if (token != generation || !foreground) return@runOnUiThread
                 dismiss()
                 if (installed) checkPermission()
                 else message("Could not prepare the model. Check the ZIP or your connection and free space.")
             }
-        }
-    }
-
-    private fun installModel(destination: File, selected: Int, uri: Uri?) {
-        if (destination.isDirectory) return
-        val model = models[selected]
-        val parent = destination.parentFile
-        val zip = File.createTempFile("voice-", ".zip", parent)
-        val staging = File(parent, zip.name + ".unpacked")
-        try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            modelStream(model.name, selected, uri).use { input ->
-                zip.outputStream().use { output -> copy(input, output, 64L * 1024 * 1024, digest) }
-            }
-            val hash = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 255) }
-            if (hash != model.hash) throw IOException("Model checksum")
-            if (!staging.mkdir()) throw IOException("Create model staging directory")
-            val prefix = staging.canonicalPath + File.separator
-            var remaining = 192L * 1024 * 1024
-            ZipInputStream(zip.inputStream().buffered()).use { input ->
-                while (true) {
-                    val entry = input.nextEntry ?: break
-                    val output = File(staging, entry.name)
-                    if (!output.canonicalPath.startsWith(prefix)) throw IOException("Model path")
-                    val folder = if (entry.isDirectory) output else requireNotNull(output.parentFile)
-                    if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Model directory")
-                    if (!entry.isDirectory) output.outputStream().use { remaining -= copy(input, it, remaining, null) }
-                }
-            }
-            val extracted = File(staging, model.name)
-            if (!extracted.isDirectory || !extracted.renameTo(destination)) throw IOException("Install model")
-        } finally {
-            zip.delete()
-            staging.deleteRecursively()
-        }
-    }
-
-    private fun modelStream(name: String, selected: Int, uri: Uri?): InputStream {
-        if (uri != null) return activity.contentResolver.openInputStream(uri) ?: throw IOException("Cannot read model ZIP")
-        if (selected == 0) return activity.assets.open("$name.zip")
-        val connection = (URL("https://alphacephei.com/vosk/models/$name.zip").openConnection() as HttpsURLConnection)
-            .apply { connectTimeout = 15000; readTimeout = 15000; instanceFollowRedirects = false }
-        try {
-            return object : FilterInputStream(connection.inputStream) {
-                override fun close() {
-                    try { super.close() } finally { connection.disconnect() }
-                }
-            }
-        } catch (error: IOException) {
-            connection.disconnect()
-            throw error
-        }
-    }
-
-    private fun copy(input: InputStream, output: OutputStream, limit: Long, digest: MessageDigest?): Long {
-        val buffer = ByteArray(32768)
-        var total = 0L
-        while (true) {
-            val count = input.read(buffer)
-            if (count == -1) return total
-            total += count
-            if (total > limit) throw IOException("Model size exceeded")
-            digest?.update(buffer, 0, count)
-            output.write(buffer, 0, count)
         }
     }
 
@@ -226,7 +158,7 @@ internal class OfflineVoice(private val activity: Main) {
         }
         dialog = AlertDialog.Builder(activity).setTitle("Opening microphone…")
             .setMessage("Wait for Speak now.")
-            .setIcon(activity.resources.getIdentifier("microphone", "drawable", activity.packageName))
+            .setIcon(activity.microphoneIcon())
             .setNegativeButton("Cancel") { _, _ -> stop() }.setNeutralButton("Edit first", null)
             .setOnCancelListener { stop() }.show().also { box ->
                 box.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
@@ -236,32 +168,6 @@ internal class OfflineVoice(private val activity: Main) {
                 }
             }
         audioWorker.execute(current)
-    }
-
-    private fun openRecorder(): AudioRecord {
-        val sources = intArrayOf(MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_RECOGNITION)
-        for (source in sources) for (rate in intArrayOf(16000, 48000)) {
-            val minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            if (minimum <= 0) continue
-            var recorder: AudioRecord? = null
-            try {
-                recorder = AudioRecord(source, rate, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, rate / 5))
-                if (recorder.state == AudioRecord.STATE_INITIALIZED) {
-                    recorder.startRecording()
-                    if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) return recorder
-                }
-            } catch (error: SecurityException) {
-                recorder?.release()
-                throw error
-            } catch (_: IllegalArgumentException) {
-                // Try the next sample rate.
-            } catch (_: IllegalStateException) {
-                // Try the next microphone source.
-            }
-            recorder?.release()
-        }
-        throw IOException("No microphone input format available")
     }
 
     private fun field(result: String, name: String): String =
@@ -391,21 +297,8 @@ internal class OfflineVoice(private val activity: Main) {
     }
     private fun message(text: String) { Toast.makeText(activity, text, Toast.LENGTH_LONG).show() }
 
-    private data class Language(val label: String, val name: String, val hash: String)
-
     companion object {
         const val PERMISSION = 71
         const val IMPORT_MODEL = 72
-        private val models = listOf(
-            Language("English", "vosk-model-small-en-us-0.15", "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
-            Language("Español", "vosk-model-small-es-0.42", "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f"),
-            Language("Français", "vosk-model-small-fr-0.22", "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad"),
-            Language("Deutsch", "vosk-model-small-de-0.15", "b7e53c90b1f0a38456f4cd62b366ecd58803cd97cd42b06438e2c131713d5e43"),
-            Language("Italiano", "vosk-model-small-it-0.22", "9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267"),
-            Language("Polski", "vosk-model-small-pl-0.22", "c4cd16498ea544f446f9e9a55cbd602b71cfe5a2b6f2b0834d81e1b6fce15f0d"),
-            Language("Português", "vosk-model-small-pt-0.3", "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7"),
-            Language("Nederlands", "vosk-model-small-nl-0.22", "039811c3b829de64e4f123a9f684a53784005b212a346ac0b899dc7efce2ed0a")
-        )
-        @JvmField val LANGUAGES = models.map(Language::label).toTypedArray()
     }
 }

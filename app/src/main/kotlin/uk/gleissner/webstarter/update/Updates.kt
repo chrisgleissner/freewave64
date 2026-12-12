@@ -1,4 +1,4 @@
-package uk.gleissner.webstarter
+package uk.gleissner.webstarter.update
 
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
@@ -18,6 +18,7 @@ import java.util.Locale
 import javax.net.ssl.HttpsURLConnection
 import kotlin.concurrent.thread
 import org.json.JSONObject
+import uk.gleissner.webstarter.Main
 
 internal class Updates(private val activity: Main) {
     private var pending = false

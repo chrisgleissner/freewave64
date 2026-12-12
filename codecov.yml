@@ -1,2 +1,2 @@
 fixes:
-  - "uk/gleissner/webstarter/::"
+  - "uk/gleissner/webstarter/::app/src/main/kotlin/uk/gleissner/webstarter/"

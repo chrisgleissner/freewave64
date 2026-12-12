@@ -1,4 +1,4 @@
-package uk.gleissner.webstarter
+package uk.gleissner.webstarter.shortcuts
 
 import java.net.URI
 

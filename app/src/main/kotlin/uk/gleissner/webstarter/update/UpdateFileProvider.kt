@@ -1,4 +1,4 @@
-package uk.gleissner.webstarter
+package uk.gleissner.webstarter.update
 
 import android.content.ContentProvider
 import android.content.ContentValues
