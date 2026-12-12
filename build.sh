@@ -7,20 +7,28 @@ mkdir -p build/classes build/tests build/deps build/dex
 javac --release 8 -d build/tests Sites.java CheckSites.java
 java -ea -cp build/tests uk.gleissner.webstarter.CheckSites assets/sites.txt
 
-fetch_aar() {
+fetch_checked() {
     local url=$1 checksum=$2 target="build/deps/${1##*/}"
     if [[ ! -f "$target" ]] || ! printf '%s  %s\n' "$checksum" "$target" | sha256sum --check --status; then
         curl --fail --silent --show-error --location --retry 2 "$url" --output "$target.tmp"
         printf '%s  %s\n' "$checksum" "$target.tmp" | sha256sum --check --status
         mv "$target.tmp" "$target"
     fi
-    unzip -p "$target" classes.jar > "${target%.aar}.jar"
 }
 
-fetch_aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar \
+fetch_checked https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar \
     ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad
-fetch_aar https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.18.1/jna-5.18.1.aar \
+fetch_checked https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.18.1/jna-5.18.1.aar \
     7f053e3ec99e14dd71259c82c1c8a02738d64a13c31226b2acc170f3060951e0
+
+fetch_checked https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip \
+    30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
+for dependency in build/deps/*.aar; do
+    unzip -p "$dependency" classes.jar > "${dependency%.aar}.jar"
+done
+mkdir -p build/apk-assets
+cp -R assets/. build/apk-assets/
+cp build/deps/vosk-model-small-en-us-0.15.zip build/apk-assets/
 
 app_id="${FREEWAVE_APP_ID:-uk.gleissner.webstarter}"
 if [[ ! "$app_id" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ || ${#app_id} -gt 150 ]]; then
@@ -37,7 +45,7 @@ vosk=deps/vosk-android-0.3.75.jar
 jna=deps/jna-5.18.1.jar
 javac --release 8 -cp "$jar:$vosk:$jna" -d classes ../Main.java ../Sites.java ../OfflineVoice.java
 d8 --lib "$jar" --min-api 26 --output dex classes/uk/gleissner/webstarter/*.class "$vosk" "$jna"
-aapt package -S ../res -A ../assets -f -M AndroidManifest.xml -I "$jar" -F resources.apk
+aapt package -S ../res -A apk-assets -f -M AndroidManifest.xml -I "$jar" -F resources.apk
 python3 ../package_apk.py
 zipalign -f 4 unsigned.apk aligned.apk
 if [[ -n "${FREEWAVE_KEYSTORE:-}" ]]; then

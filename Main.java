@@ -216,8 +216,13 @@ public class Main extends Activity {
             }
             return false;
         });
-        top.addView(address,new LinearLayout.LayoutParams(0,dp(44),5));
+        top.addView(address,new LinearLayout.LayoutParams(0,dp(44),6));
         key(top,"Go","Navigate",v->go());
+        key(top, "🎙", "Offline English voice search", v -> {
+            ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(address.getWindowToken(),0);
+            offlineVoice.select(0);
+        }).setTooltipText("Offline voice");
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         root.addView(progress,-1,dp(3));
         page=new FrameLayout(this);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));

@@ -66,6 +66,10 @@ final class OfflineVoice {
             askForMicrophone();
             return;
         }
+        if (choice == 0) {
+            prepare();
+            return;
+        }
         new AlertDialog.Builder(activity).setTitle("Download offline speech model")
             .setMessage("The language model uses about 40–45 MB of data. Audio stays on this device.")
             .setNegativeButton("Cancel", null).setPositiveButton("Download", (d, w) -> prepare()).show();
@@ -75,13 +79,13 @@ final class OfflineVoice {
         File destination = directory();
         int selected = language;
         int token = ++generation;
-        dialog = new AlertDialog.Builder(activity).setTitle("Downloading speech model")
+        dialog = new AlertDialog.Builder(activity).setTitle(selected == 0 ? "Preparing English voice input" : "Downloading speech model")
             .setMessage("You can start recording after the model is ready.")
             .setNegativeButton("Cancel", (d,w) -> stop()).setOnCancelListener(d -> stop()).show();
         worker.execute(() -> {
             boolean success;
             try {
-                installModel(destination, selected);
+                installModel(destination, selected, activity.getAssets());
                 success = true;
             } catch (Exception e) { success = false; }
             boolean installed = success;
@@ -89,26 +93,34 @@ final class OfflineVoice {
                 if (token != generation || !foreground) return;
                 dismiss();
                 if (installed) askForMicrophone();
-                else message("Could not prepare the model. Check your connection and free space.");
+                else message(selected == 0 ? "Could not unpack the English model. Check free space."
+                    : "Could not prepare the model. Check your connection and free space.");
             });
         });
     }
 
-    private static void installModel(File destination, int selected) throws Exception {
+    private static void installModel(File destination, int selected, android.content.res.AssetManager assets) throws Exception {
         if (destination.isDirectory()) return;
         File parent = destination.getParentFile();
         File zip = File.createTempFile("voice-", ".zip", parent);
         File staging = new File(parent, zip.getName() + ".unpacked");
         try {
-            URL url = new URL("https://alphacephei.com/vosk/models/" + MODELS[selected] + ".zip");
-            HttpsURLConnection connection = (HttpsURLConnection)url.openConnection();
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(15000);
-            connection.setInstanceFollowRedirects(false);
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(zip)) {
-                copy(in, out, 64L * 1024 * 1024, digest);
-            } finally { connection.disconnect(); }
+            if (selected == 0) {
+                try (InputStream in = assets.open(MODELS[selected] + ".zip");
+                     OutputStream out = new FileOutputStream(zip)) {
+                    copy(in, out, 64L * 1024 * 1024, digest);
+                }
+            } else {
+                URL url = new URL("https://alphacephei.com/vosk/models/" + MODELS[selected] + ".zip");
+                HttpsURLConnection connection = (HttpsURLConnection)url.openConnection();
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(15000);
+                connection.setInstanceFollowRedirects(false);
+                try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(zip)) {
+                    copy(in, out, 64L * 1024 * 1024, digest);
+                } finally { connection.disconnect(); }
+            }
             StringBuilder hex = new StringBuilder();
             for (byte value : digest.digest()) hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
             if (!HASHES[selected].equals(hex.toString())) throw new IOException("Model checksum");

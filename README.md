@@ -133,12 +133,16 @@ entry is invalid.
 
 ## Media and voice
 
-Choose **Voice address or search**, a language, and **Offline (FreeWave)**.
-The first use downloads the selected model from [Vosk][models]. FreeWave verifies
-the model checksum, then requests microphone permission. Press Done to review and
-edit the transcription before visiting any page. Audio stays on the device during
-offline recognition. The Android recognizer option delegates to the installed
-recognizer and requests offline operation. Availability depends on its provider.
+Tap the **microphone beside Go** for offline English voice input. The
+English [Vosk][models] model is included in the APK. No Wi-Fi, mobile data,
+or separate download is needed to recognize your speech, even on first use.
+Allow microphone access when asked, then say a site name or search. Tap
+**Done** to check the text before opening anything. Web searches and sites
+still need an internet connection.
+
+For German, choose **⋮ → Voice address or search → Deutsch → Offline
+(FreeWave)**. German needs a one-time model download. The separate Android
+recognizer option uses whichever recognizer your phone provides.
 
 Choose **Read article aloud / Stop** to read selected text or the main article.
 This requires an Android TTS engine with an offline voice for the page language.
