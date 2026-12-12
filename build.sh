@@ -22,12 +22,22 @@ fetch_aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.
 fetch_aar https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.18.1/jna-5.18.1.aar \
     7f053e3ec99e14dd71259c82c1c8a02738d64a13c31226b2acc170f3060951e0
 
+app_id="${FREEWAVE_APP_ID:-uk.gleissner.webstarter}"
+if [[ ! "$app_id" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ || ${#app_id} -gt 150 ]]; then
+    echo "Use a dotted Android app ID such as com.example.freewave64" >&2
+    exit 2
+fi
+app_manifest=build/AndroidManifest.xml
+sed -e "s/package=\"uk.gleissner.webstarter\"/package=\"$app_id\"/" \
+    -e 's/android:name=".Main"/android:name="uk.gleissner.webstarter.Main"/' \
+    AndroidManifest.xml > "$app_manifest"
+
 cd build
 vosk=deps/vosk-android-0.3.75.jar
 jna=deps/jna-5.18.1.jar
 javac --release 8 -cp "$jar:$vosk:$jna" -d classes ../Main.java ../Sites.java ../OfflineVoice.java
 d8 --lib "$jar" --min-api 26 --output dex classes/uk/gleissner/webstarter/*.class "$vosk" "$jna"
-aapt package -S ../res -A ../assets -f -M ../AndroidManifest.xml -I "$jar" -F resources.apk
+aapt package -S ../res -A ../assets -f -M AndroidManifest.xml -I "$jar" -F resources.apk
 python3 ../package_apk.py
 zipalign -f 4 unsigned.apk aligned.apk
 if [[ -n "${FREEWAVE_KEYSTORE:-}" ]]; then

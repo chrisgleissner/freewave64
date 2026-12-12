@@ -1,9 +1,44 @@
-# FreeWave 64
+# 🏄 FreeWave 64
 
-A small Android WebView browser with a retro two-column start screen. Tap a
-shortcut, enter a URL, or type a search for DuckDuckGo. The toolbar offers
-Back, Forward, Reload/Stop, Home, tabs and a menu with bookmarks, history,
-zoom and Find. Bookmarks persist locally. Tabs live in memory.
+A pocket Android browser with a retro shortcut grid. Tap a tile to catch
+the next wave, or type an address or search in the bar at the top.
+
+## Get it on your phone
+
+1. Open [Releases](../../releases/latest) and download the file ending in
+   **.apk**. The **.sha256** file is for anyone who wants to verify the download.
+2. If you downloaded the APK on your computer, connect your phone by USB,
+   choose **File transfer** on the phone, and copy the APK to **Downloads**.
+3. On the phone, open **Files** or **Downloads**, select the APK, and tap
+   **Install**. Some Android devices ask you to allow that file app to install
+   APKs. Only enable it if you trust the download. You can turn it off afterward.
+4. Open **FreeWave 64** from your app launcher. Tap a tile or type a site or
+   search at the top. Use **⌂** to get back to the start screen.
+
+Use the next APK from Releases to update a release installation. If Android
+reports a different signature, see **Release signing** below before removing
+the installed copy. Device policies and network restrictions still apply.
+
+## Make your own copy with GitHub
+
+You can pick a new Android app ID to install an independent copy alongside
+another build. Each ID gets its own tabs, bookmarks and shortcuts.
+
+1. Sign in to GitHub and **fork** this repository if your access permits it.
+   In your copy, open **Actions** and enable workflows if GitHub asks.
+2. Open the **Build APK** workflow. Choose **Run workflow**, then enter an
+   app ID such as `com.jamie.freewave64`. Use at least two dot-separated
+   parts. Start each part with a letter, then use letters, digits or underscores.
+3. Choose **Run workflow** again. When the run turns green, open it, scroll
+   to **Artifacts** and download the FreeWave64 ZIP.
+4. Unzip it on your computer to get the APK, then follow the phone
+   installation steps above.
+
+The Actions build uses a temporary signing key. For a copy you plan to keep
+updating, build with the same local key each time. Set
+`FREEWAVE_APP_ID=com.jamie.freewave64` when running `bash build.sh`. Keep the
+app ID and signing key consistent across updates. This repository is private,
+so you need GitHub access to it to use these instructions.
 
 ## Choose your waves
 
@@ -25,8 +60,21 @@ with access to that folder. Shortcuts use the device's normal network settings.
 
 ## Build
 
-Run `bash build.sh` with JDK 17, ANDROID_HOME, Android platform 35, build
-tools 35.0.0 and a standard Android debug keystore at ~/.android/debug.keystore.
+Install JDK 17, Python 3, curl, and the Android SDK. Set `ANDROID_HOME`
+to the SDK directory and install Android platform 35 and build tools 35.0.0
+using Android Studio's SDK Manager. Run `bash build.sh` from the checkout.
+For a first local debug build, create a debug key if you do not already have one.
+
+```bash
+mkdir -p ~/.android
+keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android \
+  -keypass android -alias androiddebugkey -keyalg RSA -validity 3650 \
+  -dname "CN=FreeWave local build"
+FREEWAVE_APP_ID=com.jamie.freewave64 bash build.sh
+```
+
+Keep the generated key to update your copy later. Omit `FREEWAVE_APP_ID`
+to use the standard FreeWave 64 ID.
 The build validates the shortcuts and verifies the signed build/FreeWave64.apk.
 GitHub Actions runs the same build on pushes, pull requests and manual runs.
 Download the versioned debug artifact from the run summary.

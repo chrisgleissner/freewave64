@@ -5,6 +5,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      app_id:
+        description: 'Optional custom app ID, e.g. com.example.freewave64'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -25,6 +30,8 @@ jobs:
         run: sed -n 's/.*android:versionName="\([0-9.]*\)".*/value=\1/p' AndroidManifest.xml >> "$GITHUB_OUTPUT"
       - name: Build debug APK
         if: github.ref_type != 'tag'
+        env:
+          FREEWAVE_APP_ID: ${{ inputs.app_id }}
         run: |
           mkdir -p ~/.android
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 365 -dname "CN=FreeWave CI"
