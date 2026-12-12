@@ -30,14 +30,35 @@ public class Main extends Activity {
     void setSites(Uri uri){
         try{
             String text=readSites(uri==null?getAssets().open("sites.txt"):getContentResolver().openInputStream(uri));
-            sites=Sites.parse(text);
-            prefs.edit().putString("sites",uri==null?null:text).apply();
-            page.removeView(start);
-            createHome();
-            page.addView(start,-1,-1);
-            home();
+            applySites(text, uri == null);
         }catch(Exception e){Toast.makeText(this,"Cannot read shortcuts. Use Name=example.org, one per line.",1).show();}
     }
+    void applySites(String text, boolean reset) {
+        if (text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 16384)
+            throw new IllegalArgumentException("Shortcut file is too long");
+        String[][] parsed = Sites.parse(text);
+        sites = parsed;
+        prefs.edit().putString("sites", reset ? null : text).apply();
+        page.removeView(start);
+        createHome();
+        page.addView(start, -1, -1);
+        home();
+    }
+
+    static final String[] SEARCH_NAMES = {"DuckDuckGo", "Google", "Wikipedia"};
+    static final String[] SEARCH_URLS = {
+        "https://duckduckgo.com/?q=", "https://www.google.com/search?q=",
+        "https://en.wikipedia.org/w/index.php?search="
+    };
+    static final int MAX_TABS = 8;
+    View video;
+    WebChromeClient.CustomViewCallback videoCallback;
+    android.speech.tts.TextToSpeech reader;
+    boolean readerReady;
+    boolean speaking;
+    LinearLayout top;
+    LinearLayout toolbar;
+    boolean fullscreen;
     ScrollView start;
     LinearLayout errorPanel;
     final IdentityHashMap<WebView, PageFailure> failures = new IdentityHashMap<>();
@@ -163,7 +184,7 @@ public class Main extends Activity {
         root.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;
         });
-        LinearLayout top=row(root);
+        top=row(root);
         address=new EditText(this);
         address.setTextSize(16); address.setSingleLine(); address.setSelectAllOnFocus(true);
         address.setHint("Search or enter address");
@@ -183,10 +204,15 @@ public class Main extends Activity {
         root.addView(progress,-1,dp(3));
         page=new FrameLayout(this);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout bar=row(root);
+        toolbar = bar;
         key(bar,"←","Back",v->{back();});
         key(bar,"→","Forward",v->{if(atHome() && web.getUrl()!=null)reveal();else if(web.canGoForward())web.goForward();});
         reload=key(bar,"↻","Reload or stop",v->{if(atHome())home();else if(failures.containsKey(web))load(failures.get(web).url);else if(web.getProgress()<100)web.stopLoading();else web.reload();});
-        key(bar,"⌂","Home",v->home());
+        Button homeButton = key(bar,"⌂","Home",v->{
+            String homepage = prefs.getString("homepage", "");
+            if (valid(homepage)) load(homepage); else home();
+        });
+        homeButton.setOnLongClickListener(v -> {home(); return true;});
         count=key(bar,"1","Tabs",v->tabMenu());
         key(bar,"⋮","Menu",v->menu());
         setContentView(root);
@@ -194,7 +220,7 @@ public class Main extends Activity {
             String custom=prefs.getString("sites",null);
             sites=Sites.parse(custom==null?readSites(getAssets().open("sites.txt")):custom);
         } catch(java.io.IOException e){throw new IllegalStateException(e);}
-        createHome();newTab(null);
+        createHome();restoreSession();
     }
     boolean valid(String url){
         if(url==null)return false;
@@ -206,7 +232,7 @@ public class Main extends Activity {
         String s=address.getText().toString().trim();
         if(s.isEmpty())return;
         if(!valid(s))s=android.util.Patterns.WEB_URL.matcher(s).matches() && valid("https://"+s)
-            ?"https://"+s:"https://duckduckgo.com/?q="+Uri.encode(s);
+            ?"https://"+s:SEARCH_URLS[prefs.getInt("search", 0)]+Uri.encode(s);
         load(s);
     }
     void load(String s){
@@ -231,6 +257,10 @@ public class Main extends Activity {
         count.setText("▣ "+tabs.size());update();
     }
     void newTab(String url){
+        if (tabs.size() >= MAX_TABS) {
+            Toast.makeText(this, "Close a tab before opening another.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         WebView w=new WebView(this);
         WebSettings s=w.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
@@ -258,12 +288,193 @@ public class Main extends Activity {
             }
             public void onPageFinished(WebView v,String u){if(v==web)update();}
         });
+        w.setDownloadListener((link, agent, disposition, mime, length) -> download(link, disposition, mime));
         w.setWebChromeClient(new WebChromeClient(){
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (w != web || video != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                video = view;
+                videoCallback = callback;
+                page.addView(view, -1, -1);
+                setFullscreen(true);
+                view.requestFocus();
+            }
+            @Override public void onHideCustomView() { if (w == web) hideVideo(); }
             public void onProgressChanged(WebView v,int n){if(v==web)update();}
         });
         tabs.add(w);show(w);
         if(url!=null)load(url);else home();
     }
+    void restoreSession() {
+        String[] urls = prefs.getString("session", "").split("\n", -1);
+        int count = Math.min(urls.length, MAX_TABS);
+        for (int i = 0; i < count; i++) {
+            newTab(valid(urls[i]) ? urls[i] : null);
+        }
+        show(tabs.get(Math.max(0, Math.min(count - 1, prefs.getInt("selectedTab", 0)))));
+    }
+
+    @Override protected void onPause() {
+        ArrayList<String> urls = new ArrayList<>();
+        for (WebView tab : tabs) {
+            String url = tab.getUrl();
+            urls.add(!Boolean.TRUE.equals(tab.getTag()) && valid(url) ? url : "");
+        }
+        prefs.edit().putString("session", android.text.TextUtils.join("\n", urls))
+            .putInt("selectedTab", tabs.indexOf(web)).apply();
+        if (reader != null) reader.stop();
+        hideVideo();
+        super.onPause();
+    }
+
+    void hideVideo() {
+        if (video == null) return;
+        page.removeView(video);
+        video = null;
+        WebChromeClient.CustomViewCallback callback = videoCallback;
+        videoCallback = null;
+        callback.onCustomViewHidden();
+        setFullscreen(false);
+    }
+
+    void readArticle() {
+        if (reader != null && reader.isSpeaking()) {
+            reader.stop();
+            speaking = false;
+            return;
+        }
+        if (atHome() || failures.containsKey(web)) return;
+        if (reader == null) {
+            reader = new android.speech.tts.TextToSpeech(this, status -> {
+                readerReady = status == android.speech.tts.TextToSpeech.SUCCESS;
+                if (readerReady && !isFinishing() && !isDestroyed()) readArticle();
+                else Toast.makeText(this, "No speech synthesis engine available", Toast.LENGTH_SHORT).show();
+            });
+            return;
+        }
+        if (!readerReady) {
+            Toast.makeText(this, "No speech synthesis engine available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        WebView source = web;
+        String script = "(() => [document.documentElement.lang, "
+            + "String(window.getSelection()).trim() || "
+            + "(document.querySelector('article,main') || document.body).innerText])()";
+        source.evaluateJavascript(script, result -> {
+            if (web != source || isFinishing() || isDestroyed() || !hasWindowFocus()) return;
+            try {
+                org.json.JSONArray article = new org.json.JSONArray(result);
+                String text = article.getString(1).trim();
+                if (text.isEmpty()) return;
+                String language = article.getString(0);
+                if (language.isEmpty()) language = java.util.Locale.getDefault().getLanguage();
+                final String tag = java.util.Locale.forLanguageTag(language).getLanguage();
+                java.util.Set<android.speech.tts.Voice> voices = reader.getVoices();
+                if (voices != null) for (android.speech.tts.Voice voice : voices) {
+                    if (!voice.isNetworkConnectionRequired() && tag.equals(voice.getLocale().getLanguage())
+                        && reader.setVoice(voice) == android.speech.tts.TextToSpeech.SUCCESS) {
+                        int limit = android.speech.tts.TextToSpeech.getMaxSpeechInputLength();
+                        for (int offset = 0; offset < text.length();) {
+                            int end = Math.min(offset + limit, text.length());
+                            if (end < text.length()) {
+                                int space = text.lastIndexOf(' ', end);
+                                if (space > offset) end = space;
+                                else if (Character.isHighSurrogate(text.charAt(end - 1))) end--;
+                            }
+                            speaking = reader.speak(text.substring(offset, end),
+                                offset == 0 ? android.speech.tts.TextToSpeech.QUEUE_FLUSH
+                                    : android.speech.tts.TextToSpeech.QUEUE_ADD, null, "article-" + offset)
+                                    == android.speech.tts.TextToSpeech.SUCCESS;
+                            if (!speaking) break;
+                            offset = end;
+                        }
+                        return;
+                    }
+                }
+                Toast.makeText(this, "No offline voice for this page language", Toast.LENGTH_SHORT).show();
+            } catch (org.json.JSONException ignored) {
+                Toast.makeText(this, "No readable article found", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    void download(String url, String disposition, String mimeType) {
+        if (!valid(url)) {
+            Toast.makeText(this, "This download requires a direct web link", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String filename = URLUtil.guessFileName(url, disposition, mimeType);
+        new AlertDialog.Builder(this).setTitle("Download file").setMessage(filename)
+            .setPositiveButton("Download", (dialog, which) -> {
+                try {
+                    android.app.DownloadManager manager = (android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE);
+                    android.app.DownloadManager.Request request = new android.app.DownloadManager.Request(Uri.parse(url))
+                        .setTitle(filename).setNotificationVisibility(
+                            android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    manager.enqueue(request);
+                    Toast.makeText(this, "Download queued", Toast.LENGTH_SHORT).show();
+                } catch (RuntimeException e) {
+                    Toast.makeText(this, "The system download service is unavailable", Toast.LENGTH_SHORT).show();
+                }
+            }).setNegativeButton("Cancel", null).show();
+    }
+
+    void setFullscreen(boolean enabled) {
+        fullscreen = enabled;
+        top.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        toolbar.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        if (enabled) web.requestFocus();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            int key = event.getKeyCode();
+            if (atHome() && !address.hasFocus() &&
+                key >= KeyEvent.KEYCODE_1 && key <= KeyEvent.KEYCODE_9) {
+                int index = key - KeyEvent.KEYCODE_1;
+                if (index < sites.length) {load(sites[index][1]); return true;}
+            }
+            if (key == KeyEvent.KEYCODE_CTRL_LEFT || key == KeyEvent.KEYCODE_CTRL_RIGHT)
+                return super.dispatchKeyEvent(event);
+            if (event.isCtrlPressed() && key == KeyEvent.KEYCODE_L) {
+                setFullscreen(false);
+                address.requestFocus();
+                address.selectAll();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    void searchSettings() {
+        new AlertDialog.Builder(this).setTitle("Search engine")
+            .setSingleChoiceItems(SEARCH_NAMES, prefs.getInt("search", 0), (dialog, choice) -> {
+                prefs.edit().putInt("search", choice).apply();
+                dialog.dismiss();
+            }).setNegativeButton("Cancel", null).show();
+    }
+
+    void homepageSettings() {
+        EditText input = new EditText(this);
+        input.setSingleLine();
+        input.setHint("Blank uses the shortcut grid");
+        input.setText(prefs.getString("homepage", ""));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Homepage").setView(input)
+            .setPositiveButton("Save", null).setNegativeButton("Cancel", null).create();
+        dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            String value = input.getText().toString().trim();
+            if (!value.isEmpty() && !valid(value)) {
+                input.setError("Enter a full HTTP or HTTPS URL");
+                return;
+            }
+            prefs.edit().putString("homepage", value).apply();
+            dialog.dismiss();
+        }));
+        dialog.show();
+    }
+
     void tabMenu(){
         ArrayList<String> names=new ArrayList<>();
         names.add("+ New tab");names.add("Close current tab");
@@ -283,7 +494,7 @@ public class Main extends Activity {
     void menu(){
         String url=web.getUrl();
         Set<String> saved=new LinkedHashSet<>(prefs.getStringSet("saved",new LinkedHashSet<>()));
-        String[] items={saved.contains(url)?"Remove bookmark":"Bookmark page","Bookmarks","Tab history","Copy address","Zoom in","Zoom out","Find in page","Voice address or search","Import shortcuts","Reset shortcuts"};
+        String[] items={saved.contains(url)?"Remove bookmark":"Bookmark page","Bookmarks","Tab history","Copy address","Zoom in","Zoom out","Find in page","Voice address or search","Import shortcuts","Reset shortcuts","Full screen (Back to exit)","Search engine","Homepage","Edit shortcuts","Export shortcuts","Read article aloud / Stop"};
         new AlertDialog.Builder(this).setItems(items,(d,i)->{
             if(i==0 && valid(url)){
                 if(!saved.remove(url))saved.add(url);
@@ -301,35 +512,96 @@ public class Main extends Activity {
             else if(i==4)web.zoomIn();
             else if(i==5)web.zoomOut();
             else if(i==6)web.showFindDialog(null,true);
-            else if(i==7){
-                Intent speech=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,"web_search");
-                try {startActivityForResult(speech,42);}
-                catch(ActivityNotFoundException e){Toast.makeText(this,"No speech recognition app installed",Toast.LENGTH_LONG).show();}
-            }
+            else if(i==7)voiceSettings();
             else if(i==8){
                 try {startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),43);}
                 catch(ActivityNotFoundException e){Toast.makeText(this,"No document picker installed",1).show();}
-            }else if(i==9)setSites(null);
+            }else if(i==9)new AlertDialog.Builder(this).setMessage("Restore the bundled shortcuts?")
+                .setPositiveButton("Reset", (a,b)->setSites(null)).setNegativeButton("Cancel", null).show();
+            else if(i==10)setFullscreen(true);
+            else if(i==11)searchSettings();
+            else if(i==12)homepageSettings();
+            else if(i==13)editShortcuts();
+            else if(i==14)exportShortcuts();
+            else if(i==15)readArticle();
         }).show();
     }
+    void voiceSettings() {
+        new AlertDialog.Builder(this).setTitle("Voice address or search")
+            .setItems(new String[]{"English", "Deutsch"}, (dialog, language) -> {
+                Intent speech = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    android.speech.RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH);
+                speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, language == 0 ? "en-GB" : "de-DE");
+                speech.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+                try { startActivityForResult(speech, 42); }
+                catch (ActivityNotFoundException e) {
+                    new AlertDialog.Builder(this).setMessage("Install a compatible Android speech recognizer to use voice input.")
+                        .setPositiveButton("OK", null).show();
+                }
+            }).show();
+    }
+
+    String shortcutText() {
+        StringBuilder text = new StringBuilder();
+        for (String[] site : sites) text.append(site[0]).append('=').append(site[1]).append('\n');
+        return text.toString();
+    }
+
+    void editShortcuts() {
+        EditText input = new EditText(this);
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setMaxLines(8);
+        input.setText(shortcutText());
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Edit shortcuts")
+            .setMessage("One name and address per line. Move lines to reorder.")
+            .setView(input).setPositiveButton("Save", null).setNegativeButton("Cancel", null).create();
+        dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            try { applySites(input.getText().toString(), false); dialog.dismiss(); }
+            catch (IllegalArgumentException e) {input.setError("Use Name=domain, one per line");}
+        }));
+        dialog.show();
+    }
+
+    void exportShortcuts() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "freewave64-sites.txt"), 44);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No document picker installed", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==43 && result==RESULT_OK && data!=null && data.getData()!=null){
             setSites(data.getData());return;
+        }
+        if (request == 44 && result == RESULT_OK && data != null && data.getData() != null) {
+            try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                if (out == null) throw new java.io.IOException();
+                out.write(shortcutText().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException | SecurityException e) {
+                Toast.makeText(this, "Could not export shortcuts", Toast.LENGTH_SHORT).show();
+            }
+            return;
         }
         if(request!=42 || result!=RESULT_OK || data==null)return;
         ArrayList<String> phrases=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
         if(phrases==null || phrases.isEmpty())return;
         String phrase=phrases.get(0);
         for(String[] site:sites)if(site[0].equalsIgnoreCase(phrase))phrase=site[1];
+        String candidate = phrase.replaceAll("(?iu)\\s+(dot|punkt)\\s+", ".");
+        if (android.util.Patterns.WEB_URL.matcher(candidate).matches()) phrase = candidate;
         address.requestFocus();address.setText(phrase);address.setSelection(phrase.length());
     }
     public void onBackPressed(){
+        if(video!=null){hideVideo();return;}
+        if(fullscreen){setFullscreen(false);return;}
         if(address.hasFocus()){if(atHome())home();else {web.requestFocus();update();}}
         else if(!atHome())back();
         else if(tabs.size()>1)closeTab();else super.onBackPressed();
     }
-    protected void onDestroy(){page.removeAllViews();for(WebView w:tabs)w.destroy();super.onDestroy();}
+    protected void onDestroy(){if(reader!=null)reader.shutdown();page.removeAllViews();for(WebView w:tabs)w.destroy();super.onDestroy();}
 }
