@@ -3,11 +3,13 @@ package uk.gleissner.webstarter.shortcuts
 import java.net.URI
 
 internal object Sites {
+    const val MAX = 128
+
     @JvmStatic fun parse(text: String): Array<Array<String>> {
         val rows = text.lineSequence().map(String::trim)
             .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .map(::parseLine).take(65).toList()
-        require(rows.size in 1..64)
+            .map(::parseLine).take(MAX + 1).toList()
+        require(rows.size in 1..MAX)
         return rows.toTypedArray()
     }
 
