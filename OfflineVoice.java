@@ -15,12 +15,13 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 import org.vosk.Model;
 import org.vosk.Recognizer;
-import org.vosk.android.RecognitionListener;
-import org.vosk.android.SpeechService;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.os.SystemClock;
 
 final class OfflineVoice {
     static final int PERMISSION = 71;
-    private static final float SAMPLE_RATE = 16000f;
     private static final String[] MODELS = {
         "vosk-model-small-en-us-0.15", "vosk-model-small-de-0.15"
     };
@@ -31,14 +32,10 @@ final class OfflineVoice {
     private final Main activity;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private AlertDialog dialog;
-    private Model model;
-    private Recognizer recognizer;
-    private SpeechService service;
+    private Capture capture;
     private int language;
     private int generation;
     private boolean foreground;
-    private boolean finishing;
-    private final StringBuilder words = new StringBuilder();
 
     OfflineVoice(Main activity) {
         this.activity = activity;
@@ -53,7 +50,7 @@ final class OfflineVoice {
 
     void destroy() {
         stop();
-        worker.shutdownNow();
+        worker.shutdown();
     }
 
     private File directory() {
@@ -188,7 +185,9 @@ final class OfflineVoice {
         worker.execute(() -> {
             Model loaded = null;
             try { loaded = new Model(path.getAbsolutePath()); }
-            catch (IOException | RuntimeException | LinkageError ignored) {}
+            catch (IOException | RuntimeException | LinkageError e) {
+                android.util.Log.w("FreeWaveVoice", "Could not load the local speech model", e);
+            }
             Model result = loaded;
             activity.runOnUiThread(() -> {
                 if (token != generation || !foreground) {
@@ -197,56 +196,50 @@ final class OfflineVoice {
                 }
                 dismiss();
                 if (result == null) {message("Could not load the offline speech model."); return;}
-                model = result;
-                listen(token);
+                listen(token, result);
             });
         });
     }
 
-    private void listen(int token) {
-        words.setLength(0);
-        finishing = false;
-        try {
-            recognizer = new Recognizer(model, SAMPLE_RATE);
-            service = new SpeechService(recognizer, SAMPLE_RATE);
-            dialog = new AlertDialog.Builder(activity).setTitle("Listening offline")
-                .setMessage("Say a website name, address or search.")
-                .setNegativeButton("Cancel", (d,w) -> stop())
-                .setPositiveButton("Done", null)
-                .setOnCancelListener(d -> stop()).show();
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                if (!finishing && service != null) {
-                    finishing = true;
-                    dialog.setMessage("Finishing recognition…");
-                    service.stop();
-                }
-            });
-            if (!service.startListening(new RecognitionListener() {
-                @Override public void onPartialResult(String result) {
-                    if (token != generation || finishing || dialog == null) return;
-                    String partial = field(result, "partial");
-                    if (!partial.isEmpty()) dialog.setMessage(partial);
-                }
-                @Override public void onResult(String result) {
-                    if (token == generation) append(result);
-                }
-                @Override public void onFinalResult(String result) {
-                    if (token == generation) { append(result); complete(); }
-                }
-                @Override public void onError(Exception error) {
-                    if (token == generation) {stop(); message("Could not capture microphone audio.");}
-                }
-                @Override public void onTimeout() {
-                    if (token == generation) {
-                        append(recognizer.getFinalResult());
-                        complete();
+    private void listen(int token, Model model) {
+        Capture current = new Capture(token, model);
+        capture = current;
+        dialog = new AlertDialog.Builder(activity).setTitle("Listening offline")
+            .setMessage("Say a website name, address or search.")
+            .setNegativeButton("Cancel", (d,w) -> stop())
+            .setPositiveButton("Done", null)
+            .setOnCancelListener(d -> stop()).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            current.done = true;
+            dialog.setMessage("Finishing recognition…");
+        });
+        worker.execute(current);
+    }
+
+    private static AudioRecord openRecorder() throws IOException {
+        for (int source : new int[]{MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_RECOGNITION}) {
+            for (int rate : new int[]{16000, 48000}) {
+                int minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT);
+                if (minimum <= 0) continue;
+                AudioRecord recorder = null;
+                try {
+                    recorder = new AudioRecord(source, rate, AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT, Math.max(minimum, rate / 5));
+                    if (recorder.getState() == AudioRecord.STATE_INITIALIZED) {
+                        recorder.startRecording();
+                        if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) return recorder;
                     }
+                } catch (SecurityException e) {
+                    if (recorder != null) recorder.release();
+                    throw e;
+                } catch (IllegalArgumentException | IllegalStateException ignored) {
+                    // Try the next source or sample rate.
                 }
-            }, 12000)) throw new IOException("Recording already started");
-        } catch (IOException | RuntimeException | LinkageError e) {
-            stop();
-            message("Offline recording could not start.");
+                if (recorder != null) recorder.release();
+            }
         }
+        throw new IOException("No microphone input format available");
     }
 
     private static String field(String result, String name) {
@@ -254,19 +247,78 @@ final class OfflineVoice {
         catch (Exception e) { return ""; }
     }
 
-    private void append(String result) {
-        String text = field(result, "text");
-        if (!text.isEmpty()) {
-            if (words.length() > 0) words.append(' ');
-            words.append(text);
-        }
-    }
+    private final class Capture implements Runnable {
+        final int token;
+        final Model model;
+        volatile boolean done;
+        volatile boolean cancelled;
 
-    private void complete() {
-        String phrase = words.toString();
-        stop();
-        if (phrase.isEmpty()) message("No speech recognized. Try again.");
-        else activity.reviewVoice(phrase);
+        Capture(int token, Model model) {
+            this.token = token;
+            this.model = model;
+        }
+
+        @Override public void run() {
+            String transcript = "";
+            String failure = null;
+            try (Model ignored = model) {
+                if (cancelled) return;
+                AudioRecord recorder = openRecorder();
+                try (Recognizer recognizer = new Recognizer(model, recorder.getSampleRate())) {
+                    short[] pcm = new short[recorder.getSampleRate() / 20];
+                    StringBuilder words = new StringBuilder();
+                    long end = SystemClock.elapsedRealtime() + 20000;
+                    long feedback = 0;
+                    int peak = 0;
+                    while (!cancelled && !done && SystemClock.elapsedRealtime() < end) {
+                        int count = recorder.read(pcm, 0, pcm.length, AudioRecord.READ_NON_BLOCKING);
+                        if (count < 0) throw new IOException("Audio input read failed: " + count);
+                        if (count == 0) {
+                            SystemClock.sleep(15);
+                            continue;
+                        }
+                        for (int i = 0; i < count; i++) peak = Math.max(peak, Math.abs((int)pcm[i]));
+                        if (recognizer.acceptWaveForm(pcm, count)) append(words, field(recognizer.getResult(), "text"));
+                        long now = SystemClock.elapsedRealtime();
+                        if (now >= feedback) {
+                            String partial = field(recognizer.getPartialResult(), "partial");
+                            String preview = (words.toString() + " " + partial).trim();
+                            if (!preview.isEmpty()) activity.runOnUiThread(() -> {
+                                if (token == generation && dialog != null && !done) dialog.setMessage(preview);
+                            });
+                            feedback = now + 350;
+                        }
+                    }
+                    if (!cancelled) {
+                        append(words, field(recognizer.getFinalResult(), "text"));
+                        transcript = words.toString();
+                        if (transcript.isEmpty()) failure = peak < 8
+                            ? "No microphone signal. Check microphone access and try again."
+                            : "No words recognized. Hold the phone closer and try again.";
+                    }
+                } finally {
+                    recorder.release();
+                }
+            } catch (IOException | RuntimeException | LinkageError e) {
+                android.util.Log.w("FreeWaveVoice", "Could not capture offline microphone audio", e);
+                failure = "Could not start or read the microphone.";
+            }
+            String result = transcript;
+            String error = failure;
+            activity.runOnUiThread(() -> {
+                if (cancelled || token != generation) return;
+                capture = null;
+                dismiss();
+                if (error != null) message(error);
+                else if (!result.isEmpty()) activity.reviewVoice(result);
+            });
+        }
+
+        private void append(StringBuilder words, String next) {
+            if (next.isEmpty()) return;
+            if (words.length() > 0) words.append(' ');
+            words.append(next);
+        }
     }
 
     private void dismiss() {
@@ -276,13 +328,10 @@ final class OfflineVoice {
     private void stop() {
         generation++;
         dismiss();
-        if (service != null) {
-            service.cancel();
-            service.shutdown();
-            service = null;
+        if (capture != null) {
+            capture.cancelled = true;
+            capture = null;
         }
-        if (recognizer != null) {recognizer.close(); recognizer = null;}
-        if (model != null) {model.close(); model = null;}
     }
 
     private void message(String text) {

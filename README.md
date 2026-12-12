@@ -43,13 +43,15 @@ APK installs. GitHub does the building for you.
    An app ID is Android's internal name for your copy. When choosing your
    own, use at least two parts separated by dots. Start each part with a
    letter, then use letters, numbers or underscores.
-4. Click the green **Run workflow** button inside the form. Refresh the page
+4. Optionally type a short **app name**, such as **Grandma Wave**. Use
+   up to 32 letters, numbers, spaces, dots, underscores or hyphens.
+5. Click the green **Run workflow** button inside the form. Refresh the page
    if the new run takes a moment to appear.
 
 A different app ID gives your copy its own bookmarks, tabs and shortcuts.
 FreeWave uses that ID as its Android package and Java namespace. With `auto`,
 the launcher shows **FreeWave 64** plus the last six characters of your ID
-so you can tell your copies apart.
+so you can tell your copies apart. A custom name you enter takes precedence.
 
 ### 3. Download your installer
 
@@ -129,6 +131,20 @@ Download the versioned debug artifact from the run summary.
 CI generates a temporary debug key each run. Use a consistent local key for
 updates that preserve data. An APK with a different signing key cannot update
 an installed copy. Keep private keys outside the repository.
+
+## Can my device still block it?
+
+Yes. An app ID and name identify your copy to Android. The device maker can
+still decide which apps can install and which websites are reachable. A fresh
+copy does not guarantee compatibility. Use the regular release as long as it
+works for you.
+
+The [YouTube viewer](https://chrisgleissner.github.io/freewave64/watch.html)
+uses YouTube's official privacy-enhanced player. Paste a link or an
+11-character video ID, choose **Load player**, then press Play. Some videos
+cannot be embedded, and playback depends on your browser and network.
+[Vimeo](https://vimeo.com/) and [PeerTube](https://joinpeertube.org/) have
+their own video libraries.
 
 ## Browsing with a keypad
 

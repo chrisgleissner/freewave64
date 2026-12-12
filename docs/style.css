@@ -81,3 +81,8 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14
 .watch-controls { display: flex; flex-wrap: wrap; gap: 10px; }
 .watch-controls input { flex: 1; min-width: min(220px, 100%); padding: 10px; font: inherit; border: 1px solid var(--line); border-radius: 5px; background: #21294b; color: var(--ink); }
 .watch iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; margin-top: 6px; }
+
+.questions { padding-block: 10px 42px; }
+.questions details { margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 5px; }
+.questions summary { cursor: pointer; font-weight: 750; }
+.questions p { margin-top: 10px; max-width: 620px; }

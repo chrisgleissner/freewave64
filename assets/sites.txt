@@ -1,5 +1,5 @@
 Lemon64=www.lemon64.com
-YouTube=m.youtube.com
+YouTube=chrisgleissner.github.io/freewave64/watch.html
 Tagesschau=www.tagesschau.de
 The Guardian=www.theguardian.com/international
 Wikipedia=en.wikipedia.org

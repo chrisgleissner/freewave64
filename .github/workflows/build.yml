@@ -10,6 +10,10 @@ on:
         description: 'Enter auto for a random app ID, or type your own app ID'
         required: false
         type: string
+      app_name:
+        description: 'Optional name displayed in the Android app launcher'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -38,6 +42,7 @@ jobs:
         if: github.ref_type != 'tag'
         env:
           FREEWAVE_APP_ID: ${{ inputs.app_id }}
+          FREEWAVE_APP_NAME: ${{ inputs.app_name }}
         run: |
           mkdir -p ~/.android
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 365 -dname "CN=FreeWave CI"

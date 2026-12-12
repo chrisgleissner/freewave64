@@ -21,6 +21,14 @@ app_label="FreeWave 64"
 if [[ "$app_id" =~ ^app\.local\.a[0-9a-f]{24}$ ]]; then
     app_label+=" ${app_id: -6}"
 fi
+if [[ -n "${FREEWAVE_APP_NAME:-}" ]]; then
+    name_pattern='^[[:alnum:]][[:alnum:] ._-]{0,31}$'
+    if [[ ! "$FREEWAVE_APP_NAME" =~ $name_pattern ]]; then
+        echo "App name must have up to 32 letters, numbers, spaces, dots, underscores or hyphens" >&2
+        exit 2
+    fi
+    app_label="$FREEWAVE_APP_NAME"
+fi
 sed -e "s/package=\"uk.gleissner.webstarter\"/package=\"$app_id\"/" \
     -e "s/android:label=\"FreeWave 64\"/android:label=\"$app_label\"/" \
     AndroidManifest.xml > build/AndroidManifest.xml
