@@ -1,9 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="uk.gleissner.webstarter" android:versionCode="12" android:versionName="1.11">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="uk.gleissner.webstarter" android:versionCode="13" android:versionName="1.12">
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
 <application android:label="FreeWave 64" android:icon="@drawable/freewave" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+<provider android:name=".UpdateFileProvider" android:authorities="uk.gleissner.webstarter.updates"
+  android:exported="false" android:grantUriPermissions="true"/>
 <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity></application></manifest>

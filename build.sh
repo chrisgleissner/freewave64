@@ -4,8 +4,10 @@ cd "$(dirname "$0")"
 export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"
 mkdir -p build/classes build/tests build/deps build/dex build/source
-javac --release 8 -d build/tests Sites.java CheckSites.java
+javac --release 8 -d build/tests Sites.java CheckSites.java VoiceQuery.java CheckVoice.java
 java -ea -cp build/tests uk.gleissner.webstarter.CheckSites assets/sites.txt
+
+java -ea -cp build/tests uk.gleissner.webstarter.CheckVoice
 
 app_id="${FREEWAVE_APP_ID:-uk.gleissner.webstarter}"
 if [[ "$app_id" == auto ]]; then
@@ -31,8 +33,9 @@ if [[ -n "${FREEWAVE_APP_NAME:-}" ]]; then
 fi
 sed -e "s/package=\"uk.gleissner.webstarter\"/package=\"$app_id\"/" \
     -e "s/android:label=\"FreeWave 64\"/android:label=\"$app_label\"/" \
+    -e "s/android:authorities=\"uk.gleissner.webstarter.updates\"/android:authorities=\"$app_id.updates\"/" \
     AndroidManifest.xml > build/AndroidManifest.xml
-for source in Main.java Sites.java OfflineVoice.java; do
+for source in Main.java Sites.java OfflineVoice.java VoiceQuery.java Updates.java UpdateFileProvider.java; do
     sed "s/^package uk\.gleissner\.webstarter;/package $app_id;/" "$source" > "build/source/$source"
 done
 
@@ -71,7 +74,7 @@ cp build/deps/vosk-model-small-en-us-0.15.zip build/apk-assets/
 cd build
 vosk=deps/vosk-android-0.3.75.jar
 jna=deps/jna-5.18.1.jar
-javac --release 8 -cp "$jar:$vosk:$jna" -d classes source/Main.java source/Sites.java source/OfflineVoice.java
+javac --release 8 -cp "$jar:$vosk:$jna" -d classes source/*.java
 d8 --lib "$jar" --min-api 26 --output dex classes/"${app_id//./\/}"/*.class "$vosk" "$jna"
 aapt package -S ../res -A apk-assets -f -M AndroidManifest.xml -I "$jar" -F resources.apk
 python3 ../package_apk.py

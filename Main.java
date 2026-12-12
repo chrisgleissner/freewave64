@@ -52,6 +52,7 @@ public class Main extends Activity {
     };
     static final int MAX_TABS = 8;
     OfflineVoice offlineVoice;
+    Updates updates;
     View video;
     WebChromeClient.CustomViewCallback videoCallback;
     android.speech.tts.TextToSpeech reader;
@@ -142,7 +143,13 @@ public class Main extends Activity {
         start.addView(grid);
         speak = new Button(this);
         speak.setAllCaps(false);
-        speak.setText("🎙  Speak to search");
+        speak.setText("Speak to open or search");
+        android.graphics.drawable.Drawable homeMic = getDrawable(getResources()
+            .getIdentifier("microphone", "drawable", getPackageName())).mutate();
+        homeMic.setTint(0xff112436);
+        speak.setCompoundDrawablesWithIntrinsicBounds(homeMic, null, null, null);
+        speak.setCompoundDrawablePadding(dp(8));
+        speak.setPadding(dp(18), 0, dp(18), 0);
         speak.setTextSize(17);
         speak.setTextColor(0xff112436);
         speak.setBackgroundTintList(new android.content.res.ColorStateList(
@@ -209,6 +216,7 @@ public class Main extends Activity {
     public void onCreate(Bundle state){
         super.onCreate(state);
         offlineVoice = new OfflineVoice(this);
+        updates = new Updates(this);
         prefs=getPreferences(0);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xff102436);
@@ -231,7 +239,12 @@ public class Main extends Activity {
         });
         top.addView(address,new LinearLayout.LayoutParams(0,dp(44),6));
         key(top,"Go","Navigate",v->go());
-        key(top, "🎙", "Offline voice search", v -> startVoice()).setTooltipText("Offline voice");
+        Button voice = key(top, "", "Offline voice search", v -> startVoice());
+        voice.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff21938e));
+        voice.setCompoundDrawablesWithIntrinsicBounds(0,
+            getResources().getIdentifier("microphone", "drawable", getPackageName()), 0, 0);
+        voice.setPadding(0, dp(9), 0, 0);
+        voice.setTooltipText("Offline voice");
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         root.addView(progress,-1,dp(3));
         page=new FrameLayout(this);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));
@@ -549,8 +562,10 @@ public class Main extends Activity {
     void menu(){
         String url=web.getUrl();
         Set<String> saved=new LinkedHashSet<>(prefs.getStringSet("saved",new LinkedHashSet<>()));
-        String[] items={saved.contains(url)?"Remove bookmark":"Bookmark page","Bookmarks","Tab history","Copy address","Zoom in","Zoom out","Find in page","Offline voice language","Import shortcuts","Reset shortcuts","Full screen (Back to exit)","Search engine","Homepage","Edit shortcuts","Export shortcuts","Read article aloud / Stop"};
-        new AlertDialog.Builder(this).setItems(items,(d,i)->{
+        String[] items={"Check for updates",saved.contains(url)?"Remove bookmark":"Bookmark page","Bookmarks","Tab history","Copy address","Zoom in","Zoom out","Find in page","Offline voice language","Import shortcuts","Reset shortcuts","Full screen (Back to exit)","Search engine","Homepage","Edit shortcuts","Export shortcuts","Read article aloud / Stop"};
+        new AlertDialog.Builder(this).setItems(items,(d,choice)->{
+            if (choice == 0) {updates.show();return;}
+            int i = choice - 1;
             if(i==0 && valid(url)){
                 if(!saved.remove(url))saved.add(url);
                 prefs.edit().putStringSet("saved",saved).apply();
@@ -633,6 +648,7 @@ public class Main extends Activity {
 
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if (request == Updates.INSTALL_PERMISSION) {updates.permissionReturned();return;}
         if(request==43 && result==RESULT_OK && data!=null && data.getData()!=null){
             setSites(data.getData());return;
         }
@@ -650,13 +666,24 @@ public class Main extends Activity {
         }
     }
 
-    void reviewVoice(String phrase) {
+    void finishVoice(String phrase, boolean editFirst) {
         setFullscreen(false);
-        for(String[] site:sites)if(site[0].equalsIgnoreCase(phrase))phrase=site[1];
-        String candidate = phrase.replaceAll("(?iu)\\s+(dot|punkt|punto|point|kropka|ponto)\\s+", ".");
-        if (android.util.Patterns.WEB_URL.matcher(candidate).matches()) phrase = candidate;
-        address.requestFocus();address.setText(phrase);address.setSelection(phrase.length());
+        String match = VoiceQuery.shortcut(phrase, sites);
+        String query = VoiceQuery.spokenAddress(VoiceQuery.query(phrase));
+        if (query.isEmpty()) return;
+        if (editFirst) {
+            String review = match == null ? query : match;
+            address.requestFocus();
+            address.setText(review);
+            address.setSelection(review.length());
+        } else if (match != null) {
+            load(match);
+        } else {
+            address.setText(query);
+            go();
+        }
     }
+
     public void onBackPressed(){
         if(video!=null){hideVideo();return;}
         if(fullscreen){setFullscreen(false);return;}
