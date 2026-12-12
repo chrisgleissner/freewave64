@@ -55,6 +55,15 @@ private fun checkVideo() {
     }
     check(VideoLinks.spokenSearch("find a video on how to fix a leaking tap") == "how to fix a leaking tap")
     check(VideoLinks.spokenSearch("menu for Chez Marie") == null)
+    for (phrase in listOf("search YouTube for fast car", "search on you tube for fast car",
+        "youtube fast car", "find fast car on YouTube", "search for fast car on you tube",
+        "find videos of fast car on youtube")) {
+        check(VideoLinks.spokenSearch(phrase) == "fast car") { "Should search videos: $phrase" }
+    }
+    check(VideoLinks.playQuery("play fast car on youtube") == "fast car")
+    for (phrase in listOf("open youtube", "youtube", "search for youtube")) {
+        check(VideoLinks.spokenSearch(phrase) == null) { "Should not search videos: $phrase" }
+    }
     check(VideoLinks.search("fix a tap").contains("site%3Ayoutube.com%2Fwatch+fix+a+tap"))
     check(VideoLinks.playQuery("play Tracy Chapman Fast Car") == "Tracy Chapman Fast Car")
     check(VideoLinks.playQuery("show weather") == null)

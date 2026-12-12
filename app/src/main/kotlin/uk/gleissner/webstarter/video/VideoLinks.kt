@@ -11,6 +11,13 @@ internal object VideoLinks {
         """^(?:(?:find|search for|show me|play)\s+(?:(?:a|some)\s+)?)?(?:youtube\s+)?videos?\s+(?:(?:about|on|for|of)\s+)?(.+)$""",
         RegexOption.IGNORE_CASE
     )
+    // Speech recognition may write the site name as one word or two.
+    private val siteFirst = Regex(
+        """^(?:search\s+(?:on\s+)?you\s?tube|you\s?tube(?:\s+search)?)\s+(?:for\s+)?(.+)$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val siteLast = Regex("""\s+on\s+you\s?tube$""", RegexOption.IGNORE_CASE)
+    private val verb = Regex("""^(?:find|search for|look up|show me|play)\s+""", RegexOption.IGNORE_CASE)
     private val play = Regex("""^play\s+(.+)$""", RegexOption.IGNORE_CASE)
     private val termSeparator = Regex("""[^\p{L}\p{N}]+""")
     private const val scope = "site:youtube.com/watch "
@@ -44,7 +51,14 @@ internal object VideoLinks {
     fun search(query: String) = "https://www.google.com/search?q=" +
         URLEncoder.encode(scope + query, "UTF-8")
 
-    fun spokenSearch(phrase: String) = words.matchEntire(phrase.trim())?.groupValues?.get(1)
+    /** The search terms if [phrase] asks for a video or names YouTube, otherwise null. */
+    fun spokenSearch(phrase: String): String? {
+        val text = phrase.trim()
+        val bare = text.replace(siteLast, "")
+        val match = words.matchEntire(bare) ?: siteFirst.matchEntire(bare)
+        if (match != null) return match.groupValues[1]
+        return if (bare == text) null else bare.replaceFirst(verb, "")
+    }
     fun isPlayFirst(phrase: String) = first.matches(phrase.trim())
     fun isAutoplay(url: String): Boolean {
         val uri = parse(url) ?: return false

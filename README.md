@@ -32,6 +32,7 @@ Tap **Speak to open or search**, wait for **Speak now**, and give it a go:
 - **“Lemon64”** - straight to your favourite retro computing community.
 - **“Best pizza near me”** - important research.
 - **“Video on how to fix a leaking tap”** - cheaper than a plumber, potentially.
+- **“Search YouTube for steam trains”** - for the serious researcher.
 - **“Play first result”** - because tapping is so last century.
 - **“Play Commodore 64 SID music”** - excellent life choices.
 
