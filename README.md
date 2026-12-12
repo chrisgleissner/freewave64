@@ -5,68 +5,109 @@
 [![Latest release](https://img.shields.io/github/v/release/chrisgleissner/freewave64)](../../releases/latest)
 [![License 0BSD](https://img.shields.io/badge/license-0BSD-blue)](LICENSE)
 
-Pick where you surf. FreeWave is a small Android browser with your shortcuts,
-your choice of search engine, and offline voice input.
+**Your phone. Your browser. Your waves.**
 
-[Visit the homepage](https://chrisgleissner.github.io/freewave64/) ·
-[Regular release](../../releases/latest) ·
-[Download today’s APK](../../releases/download/daily/FreeWave64-daily.apk)
+FreeWave 64 is a small Android browser with your favourite websites, your choice of search engine and offline voice recognition. Because surfing the web shouldn't require a degree in navigation.
 
-## Install on your phone
+No unnecessary bells and whistles. Just the ones you actually want.
 
-1. Download an **APK** using one of the links above. If you downloaded it on
-   a computer, copy it to your phone’s **Downloads** folder with USB file transfer.
-2. On the phone, open **Files → Downloads**, tap the APK, and tap **Install**.
-   Follow Android’s prompts if it asks whether to trust the app that opened the file.
-3. Open **FreeWave 64** from the app launcher.
+🌐 [Homepage](https://chrisgleissner.github.io/freewave64/) · 📦 [Latest release](../../releases/latest) · 🧪 [Freshly baked daily APK](../../releases/download/daily/FreeWave64-daily.apk)
 
-Choose **⋮ → Check for updates** inside FreeWave. Regular releases update in
-place when signed with the same key. Every daily APK installs as a separate
-app and starts with its own bookmarks and shortcuts.
+## 📱 Get on board
 
-## Speak to surf
+Getting FreeWave onto your phone is considerably easier than learning to surf.
 
-Tap **Speak to open or search** once. When it says **Speak now**, say
-**“Lemon64”** or **“menu for [restaurant name]”**, then pause. FreeWave opens
-a matching shortcut or searches for what you said. Try **“video on how to
-fix a leaking tap”**, then **“play first result”**. Say **“play Tracy Chapman Fast Car”** to try the closest video match. Tap **Edit first** while
-listening if you want to check the text yourself.
+1. Download an **APK** using one of the links above. If you're on a computer, copy it to your phone's **Downloads** folder using USB file transfer.
+2. On your phone, open **Files → Downloads**, tap the APK and select **Install**. Android may ask whether you trust the app opening the file.
+3. Launch **FreeWave 64**. Happy surfing!
 
-For several commands without touching the screen, choose **⋮ → Start
-hands-free session**. Say **“FreeWave, open Lemon64”** or
-**“FreeWave, stop listening”**. The five-minute session only listens while
-FreeWave is in the foreground.
+For updates, select **⋮ → Check for updates**.
 
-English is included and works offline from the first use. Hold the voice
-button to pick Spanish, French, German, Italian, Polish, Portuguese or Dutch.
-These need a one-time download or [Vosk ZIP import](https://alphacephei.com/vosk/models).
-Recognition stays offline. Websites and searches still need internet access.
+Regular releases update in place when signed with the same key. Daily builds each install as a separate app, complete with their own bookmarks and shortcuts. Your inner software tester can rejoice.
 
-## Make your own copy with GitHub
+## 🎙️ Less typing, more surfing
 
-1. Sign in to GitHub, click **Fork → Create fork**, then open **Actions** in your
-   copy. Enable workflows if GitHub asks.
-2. Choose **Build APK → Run workflow**. Keep **main** selected. Type **auto** in
-   **app ID** for a fresh ID, or enter your own, such as `com.grandma.freewave64`.
-   Optionally give your app a name, such as **Grandma Wave**. Click **Run workflow**.
-3. Open the new run. When it turns green, download the ZIP under **Artifacts**.
-   Unzip it and install the **.apk**. Keep **app-id.txt** if you want to reuse
-   the same ID.
+Tap **Speak to open or search**, wait for **Speak now**, and give it a go:
 
-That ID also becomes your copy’s Java namespace. GitHub gives each custom build
-a temporary signing key. Use the [local build guide](BUILDING.md) for repeat
-updates with the same ID and key.
+- **“Lemon64”** - straight to your favourite retro computing community.
+- **“Best pizza near me”** - important research.
+- **“Video on how to fix a leaking tap”** - cheaper than a plumber, potentially.
+- **“Play first result”** - because tapping is so last century.
+- **“Play Commodore 64 SID music”** - excellent life choices.
 
-## Shortcuts and video
+FreeWave opens a matching shortcut or searches for what you said. Tap **Edit first** while listening if you'd rather double-check what it understood.
 
-- Edit [sites.txt](assets/sites.txt) before building, or use **⋮ → Edit shortcuts**
-  inside the app. To move a list by USB, copy the text file to **Downloads**,
-  then choose **⋮ → Import shortcuts**. Use one `Name=example.org` per line.
-- Try the [YouTube viewer](https://chrisgleissner.github.io/freewave64/watch.html)
-  to search by topic or open a video link. Tap the player’s fullscreen control
-  and rotate your phone for a landscape view when the phone allows rotation.
-- A device can still restrict installation or access to particular websites.
-  Each new app ID identifies a separate install. It does not guarantee access.
+### Look, no hands!
 
-FreeWave’s code and artwork are [0BSD](LICENSE). Reuse it however you like.
-[Third-party components keep their licenses](THIRD_PARTY_NOTICES.md).
+Select **⋮ → Start hands-free session** and try:
+
+- **“FreeWave, open Lemon64”**
+- **“FreeWave, stop listening”**
+
+Each session lasts five minutes and only listens while FreeWave is in the foreground. It has no interest in your conversations with the cat.
+
+### Parlez-vous FreeWave?
+
+English works offline straight out of the box.
+
+Hold the voice button to choose Spanish, French, German, Italian, Polish, Portuguese or Dutch. These require a one-time download or a [Vosk ZIP import](https://alphacephei.com/vosk/models).
+
+Voice recognition stays offline. The internet itself, rather inconveniently, still requires an internet connection.
+
+## 🛠️ Build your very own browser
+
+Why settle for someone else's browser when you can have one with your own name on it?
+
+No local development environment required. GitHub does the heavy lifting.
+
+1. Sign in to GitHub and select **Fork → Create fork**. Open **Actions** in your copy and enable workflows if prompted.
+2. Select **Build APK → Run workflow** and keep **main** selected.
+3. Enter `auto` as the **app ID** to generate a fresh one, or choose your own, such as `com.grandma.freewave64`.
+4. Optionally give your browser a name. **Grandma Wave**, anyone?
+5. Click **Run workflow**. Once the build turns green, download the ZIP under **Artifacts**, unzip it and install the `.apk`.
+
+Keep `app-id.txt` if you want to reuse the same ID.
+
+Your app ID also becomes your Java namespace. GitHub uses a temporary signing key for each custom build. For repeat updates with the same ID and signing key, follow the [local build guide](BUILDING.md).
+
+Congratulations. You're now the proud owner of your very own Android browser.
+
+## 🧭 Your shortcuts, your rules
+
+Customise your favourite destinations directly in FreeWave using **⋮ → Edit shortcuts**, or edit [sites.txt](assets/sites.txt) before building.
+
+The format is delightfully uncomplicated:
+
+```text
+Lemon64=lemon64.com
+Wikipedia=wikipedia.org
+GitHub=github.com
+```
+
+To transfer a list by USB, copy it to your phone's **Downloads** folder and select **⋮ → Import shortcuts**.
+
+No elaborate configuration ceremony required.
+
+## 🍿 A little entertainment
+
+Try the [YouTube viewer](https://chrisgleissner.github.io/freewave64/watch.html) to search for videos by topic or open a video link directly.
+
+Tap the player's fullscreen control and rotate your phone for landscape viewing, provided your device allows it.
+
+Retro computing documentaries, cooking tutorials, questionable DIY projects - the choice is yours.
+
+## 🏝️ A small reality check
+
+Your device may restrict app installation or access to certain websites. Each new app ID identifies a separate installation, but it isn't a magic wand that guarantees access.
+
+Even FreeWave has to contend with the occasional breakwater.
+
+## ❤️ Free as in freedom
+
+FreeWave's code and artwork are released under the [0BSD licence](LICENSE).
+
+Use it. Fork it. Rename it. Improve it. Build something wonderfully strange with it.
+
+[Third-party components retain their respective licences](THIRD_PARTY_NOTICES.md).
+
+**Life's too short to surf someone else's wave.** 🏄
