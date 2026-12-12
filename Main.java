@@ -138,6 +138,9 @@ public class Main extends Activity {
         LinearLayout grid=new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);grid.setPadding(dp(6),0,dp(6),dp(4));
         start.addView(grid);
+        LinearLayout search = row(grid);
+        key(search, "Google", "Search Google", v -> quickSearch(1));
+        key(search, "DuckDuckGo", "Search DuckDuckGo", v -> quickSearch(0));
         LinearLayout r=null;
         int column = 0;
         String category = "";
@@ -243,6 +246,17 @@ public class Main extends Activity {
         return ("https".equalsIgnoreCase(u.getScheme())||"http".equalsIgnoreCase(u.getScheme()))
             && u.getHost()!=null && !u.getHost().isEmpty() && u.getUserInfo()==null && !url.contains("\\");
     }
+    void quickSearch(int engine) {
+        String query = address.getText().toString().trim();
+        if (!query.isEmpty()) {
+            load(SEARCH_URLS[engine] + Uri.encode(query));
+            return;
+        }
+        address.requestFocus();
+        ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+            .showSoftInput(address, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+    }
+
     void go(){
         String s=address.getText().toString().trim();
         if(s.isEmpty())return;

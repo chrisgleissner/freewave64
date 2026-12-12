@@ -13,7 +13,8 @@ the next wave, or type an address or search in the bar at the top.
    **Install**. Some Android devices ask you to allow that file app to install
    APKs. Only enable it if you trust the download. You can turn it off afterward.
 4. Open **FreeWave 64** from your app launcher. Tap a tile or type a site or
-   search at the top. Use **⌂** to get back to the start screen.
+   search at the top. On the start screen, type what you want to find and
+   tap **Google** or **DuckDuckGo**. Use **⌂** to get back to the start screen.
 
 Use the next APK from Releases to update a release installation. If Android
 reports a different signature, see **Release signing** below before removing
