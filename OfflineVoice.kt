@@ -36,6 +36,8 @@ internal class OfflineVoice(private val activity: Main) {
     private var language = 0
     private var generation = 0
     private var foreground = false
+    private var handsFree = false
+    private var sessionDeadline = 0L
 
     fun resume() {
         foreground = true
@@ -48,6 +50,23 @@ internal class OfflineVoice(private val activity: Main) {
     }
 
     fun pause() { foreground = false; stop() }
+
+    fun handsFreeActive() = handsFree
+
+    fun startHandsFree() {
+        if (handsFree) { stop(); return }
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            message("Use Speak to open or search once to grant microphone access.")
+            return
+        }
+        language = 0
+        handsFree = true
+        sessionDeadline = SystemClock.elapsedRealtime() + 300000
+        activity.showHandsFree("Starting microphone · Stop")
+        startCapture()
+    }
+
+    fun stopHandsFree() = stop()
 
     fun destroy() {
         stop()
@@ -199,8 +218,12 @@ internal class OfflineVoice(private val activity: Main) {
 
     private fun startCapture() {
         if (!foreground || capture != null) return
-        val current = Capture(++generation, warm(language))
+        val current = Capture(++generation, warm(language), handsFree)
         capture = current
+        if (handsFree) {
+            audioWorker.execute(current)
+            return
+        }
         dialog = AlertDialog.Builder(activity).setTitle("Opening microphone…")
             .setMessage("Wait for Speak now.")
             .setIcon(activity.resources.getIdentifier("microphone", "drawable", activity.packageName))
@@ -244,7 +267,11 @@ internal class OfflineVoice(private val activity: Main) {
     private fun field(result: String, name: String): String =
         runCatching { JSONObject(result).optString(name).trim() }.getOrDefault("")
 
-    private inner class Capture(private val token: Int, private val future: Future<Model>) : Runnable {
+    private inner class Capture(
+        private val token: Int,
+        private val future: Future<Model>,
+        private val wakeMode: Boolean
+    ) : Runnable {
         @Volatile var cancelled = false
         @Volatile var editFirst = false
 
@@ -264,9 +291,12 @@ internal class OfflineVoice(private val activity: Main) {
                 val end = SystemClock.elapsedRealtime() + 18000
                 var feedback = 0L
                 activity.runOnUiThread {
-                    if (token == generation) dialog?.let {
-                        it.setTitle("Speak now")
-                        it.setMessage("Say a website, a search, or “menu for” and a restaurant name.")
+                    if (token == generation) {
+                        if (wakeMode) activity.showHandsFree("Listening for “FreeWave” · Stop")
+                        else dialog?.let {
+                            it.setTitle("Speak now")
+                            it.setMessage("Say a website, a search, or “menu for” and a restaurant name.")
+                        }
                     }
                 }
                 while (!cancelled && SystemClock.elapsedRealtime() < end) {
@@ -301,7 +331,7 @@ internal class OfflineVoice(private val activity: Main) {
                     }
                 }
                 if (!cancelled && transcript.isEmpty()) transcript = recognizer?.let { field(it.finalResult, "text") }.orEmpty()
-                if (!cancelled && transcript.isEmpty()) failure = if (peak < 8)
+                if (!cancelled && !wakeMode && transcript.isEmpty()) failure = if (peak < 8)
                     "No microphone signal. Check microphone access and try again."
                 else "No words recognized. Try saying one short phrase."
             } catch (error: ExecutionException) {
@@ -324,14 +354,41 @@ internal class OfflineVoice(private val activity: Main) {
                 capture = null
                 dismiss()
                 val error = failure
-                if (error != null) message(error)
-                else if (transcript.isNotEmpty()) activity.finishVoice(transcript, editFirst)
+                when {
+                    error != null -> { stop(); message(error) }
+                    wakeMode -> finishHandsFree(transcript)
+                    transcript.isNotEmpty() -> activity.finishVoice(transcript, editFirst)
+                }
             }
         }
     }
 
+    private fun finishHandsFree(transcript: String) {
+        if (!handsFree || !foreground) return
+        if (SystemClock.elapsedRealtime() >= sessionDeadline) {
+            stop()
+            message("Hands-free session ended.")
+            return
+        }
+        VoiceQuery.wakeCommand(transcript)?.let { command ->
+            if (VoiceQuery.keyForCommand(command) in setOf("stoplistening", "stopvoice", "endhandsfree")) {
+                stop()
+                return
+            }
+            activity.finishVoice(command, false)
+        }
+        startCapture()
+    }
+
     private fun dismiss() { dialog?.dismiss(); dialog = null }
-    private fun stop() { generation++; dismiss(); capture?.cancelled = true; capture = null }
+    private fun stop() {
+        generation++
+        dismiss()
+        capture?.cancelled = true
+        capture = null
+        if (handsFree) activity.showHandsFree(null)
+        handsFree = false
+    }
     private fun message(text: String) { Toast.makeText(activity, text, Toast.LENGTH_LONG).show() }
 
     private data class Language(val label: String, val name: String, val hash: String)

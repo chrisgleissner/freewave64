@@ -55,9 +55,20 @@ fetch_checked() {
 fetch_checked https://github.com/JetBrains/kotlin/releases/download/v2.2.21/kotlin-compiler-2.2.21.zip \
     a623871f1cd9c938946948b70ef9170879f0758043885bbd30c32f024e511714
 unzip -q -o build/deps/kotlin-compiler-2.2.21.zip -d build/kotlin
+fetch_checked https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar \
+    3fb76eea65f81bd9415202bab34b6571728841dff1ab8e6bbe81adc2e299face
+fetch_checked https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/0.8.14/org.jacoco.cli-0.8.14-nodeps.jar \
+    811c7f8c6b358c5d68a8973cfa867f6892be7a671b697a4b13c4b447e6daf75c
 kotlinc=build/kotlin/kotlinc/bin/kotlinc
-"$kotlinc" -jvm-target 1.8 Sites.kt VoiceQuery.kt VideoLinks.kt CheckBuild.kt -include-runtime -d build/tests/check.jar
-java -jar build/tests/check.jar assets/sites.txt
+jvm_stdlib=build/kotlin/kotlinc/lib/kotlin-stdlib.jar
+mkdir -p build/tests/classes build/tests/coverage
+"$kotlinc" -jvm-target 1.8 Sites.kt VoiceQuery.kt VideoLinks.kt CheckBuild.kt -d build/tests/classes
+java -javaagent:build/deps/org.jacoco.agent-0.8.14-runtime.jar=destfile=build/tests/coverage.exec,append=false \
+    -cp "$jvm_stdlib:build/tests/classes" uk.gleissner.webstarter.CheckBuildKt assets/sites.txt
+find build/tests/classes/uk/gleissner/webstarter -name '*.class' ! -name 'CheckBuildKt*' \
+    -exec cp {} build/tests/coverage/ \;
+java -jar build/deps/org.jacoco.cli-0.8.14-nodeps.jar report build/tests/coverage.exec \
+    --classfiles build/tests/coverage --sourcefiles . --xml build/coverage.xml
 
 fetch_checked https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar \
     ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad
@@ -93,3 +104,4 @@ else
     apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out FreeWave64.apk aligned.apk
 fi
 apksigner verify FreeWave64.apk
+python3 ../check_apk.py

@@ -12,6 +12,8 @@ internal object VoiceQuery {
         "^(?:please )?(?:open|go to|take me to|visit|search for|look up|find) +",
         RegexOption.IGNORE_CASE
     )
+    private val wake = Regex("""^free\s*wave(?:\s+(?:sixty four|64))?[\s,]+(.+)$""", RegexOption.IGNORE_CASE)
+    fun wakeCommand(text: String): String? = wake.matchEntire(text.trim())?.groupValues?.get(1)?.trim()
     private val spokenDot = Regex("""\s+(dot|punkt|punto|point|kropka|ponto)\s+""", RegexOption.IGNORE_CASE)
     private val accents = Regex("""\p{M}""")
     private val separators = Regex("""[^\p{L}\p{N}]""")
@@ -19,6 +21,8 @@ internal object VoiceQuery {
     private fun key(text: String) =
         Normalizer.normalize(text, Normalizer.Form.NFD).lowercase(Locale.ROOT)
             .replace(accents, "").replace(separators, "")
+
+    fun keyForCommand(text: String) = key(text)
 
     @JvmStatic fun shortcut(words: String, sites: Array<Array<String>>): String? {
         val spoken = when (val label = key(command.replaceFirst(words, ""))) {

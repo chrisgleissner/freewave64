@@ -44,6 +44,7 @@ class Main : Activity() {
     private var fullscreenActive = false
     private var video: View? = null
     private var videoCallback: WebChromeClient.CustomViewCallback? = null
+    private var handsFreeStatus: Button? = null
     private var beforeVideoFullscreen = false
     private var pendingAutoplay: String? = null
     private var reader: TextToSpeech? = null
@@ -124,7 +125,10 @@ class Main : Activity() {
     private fun keyboard() = getSystemService(InputMethodManager::class.java)
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
-    private fun row(parent: LinearLayout) = LinearLayout(this).also { parent.addView(it, -1, -2) }
+    private fun row(parent: LinearLayout) = LinearLayout(this).apply {
+        isBaselineAligned = false
+        parent.addView(this, -1, -2)
+    }
 
     private fun key(row: LinearLayout, title: String, label: String, action: () -> Unit) =
         Button(this, null, android.R.attr.borderlessButtonStyle).apply {
@@ -202,6 +206,7 @@ class Main : Activity() {
         start.visibility = View.VISIBLE
         start.bringToFront()
         start.scrollTo(0, 0)
+        handsFreeStatus?.bringToFront()
         speak.requestFocus()
         address.clearFocus()
         address.setText("")
@@ -279,6 +284,7 @@ class Main : Activity() {
         web = tab
         page.addView(tab, -1, -1)
         page.addView(start, -1, -1)
+        handsFreeStatus?.let { page.addView(it, handsFreeLayout()) }
         if (atHome()) home() else reveal()
         tabCount.text = "▣ ${tabs.size}"
     }
@@ -334,6 +340,7 @@ class Main : Activity() {
                 video = view
                 videoCallback = callback
                 page.addView(view, -1, -1)
+                handsFreeStatus?.bringToFront()
                 setFullscreen(true)
                 view.requestFocus()
             }
@@ -460,8 +467,43 @@ class Main : Activity() {
     }
 
     private fun startVoice() {
+        if (offlineVoice.handsFreeActive()) { offlineVoice.stopHandsFree(); return }
         keyboard().hideSoftInputFromWindow(address.windowToken, 0)
         offlineVoice.select(prefs.getInt("offlineLanguage", 0).coerceIn(OfflineVoice.LANGUAGES.indices))
+    }
+
+    private fun handsFreeLayout() = FrameLayout.LayoutParams(-2, dp(44), Gravity.TOP or Gravity.END)
+
+    internal fun showHandsFree(status: String?) {
+        if (status == null) {
+            handsFreeStatus?.let(page::removeView)
+            handsFreeStatus = null
+            return
+        }
+        val existing = handsFreeStatus
+        if (existing != null) {
+            existing.text = status
+            existing.bringToFront()
+            return
+        }
+        handsFreeStatus = Button(this).apply {
+            isAllCaps = false
+            text = status
+            textSize = 13f
+            contentDescription = "Stop hands-free microphone"
+            setTextColor(0xff112436.toInt())
+            backgroundTintList = ColorStateList.valueOf(0xff9bf2e0.toInt())
+            setOnClickListener { offlineVoice.stopHandsFree() }
+            page.addView(this, handsFreeLayout())
+        }
+    }
+
+    private fun handsFreeSettings() {
+        if (offlineVoice.handsFreeActive()) { offlineVoice.stopHandsFree(); return }
+        AlertDialog.Builder(this).setTitle("Hands-free session")
+            .setMessage("The microphone stays on in FreeWave for up to five minutes. Say “FreeWave” followed by your request. Audio stays on this device. Say “FreeWave stop listening” or tap Stop to end.")
+            .setPositiveButton("Start") { _, _ -> offlineVoice.startHandsFree() }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun voiceSettings() {
@@ -517,6 +559,7 @@ class Main : Activity() {
         val saved = prefs.getStringSet("saved", emptySet()).orEmpty().toMutableSet()
         val choices = listOf(
             "Check for updates" to { updates.show() },
+            (if (offlineVoice.handsFreeActive()) "Stop hands-free session" else "Start hands-free session") to ::handsFreeSettings,
             (if (url in saved) "Remove bookmark" else "Bookmark page") to {
                 if (url != null && valid(url)) {
                     if (!saved.remove(url)) saved.add(url)
@@ -642,6 +685,7 @@ class Main : Activity() {
         page.removeView(start)
         createHome()
         page.addView(start, -1, -1)
+        handsFreeStatus?.bringToFront()
         home()
     }
 

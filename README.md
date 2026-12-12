@@ -1,5 +1,10 @@
 # 🏄 FreeWave 64
 
+[![APK build](https://github.com/chrisgleissner/freewave64/actions/workflows/build.yml/badge.svg?branch=main)](../../actions/workflows/build.yml)
+[![Coverage](https://codecov.io/gh/chrisgleissner/freewave64/graph/badge.svg)](https://codecov.io/gh/chrisgleissner/freewave64)
+[![Latest release](https://img.shields.io/github/v/release/chrisgleissner/freewave64)](../../releases/latest)
+[![License 0BSD](https://img.shields.io/badge/license-0BSD-blue)](LICENSE)
+
 Pick where you surf. FreeWave is a small Android browser with your shortcuts,
 your choice of search engine, and offline voice input.
 
@@ -26,6 +31,11 @@ Tap **Speak to open or search** once. When it says **Speak now**, say
 a matching shortcut or searches for what you said. Try **“video on how to
 fix a leaking tap”**, then **“play first result”**. Tap **Edit first** while
 listening if you want to check the text yourself.
+
+For several commands without touching the screen, choose **⋮ → Start
+hands-free session**. Say **“FreeWave, open Lemon64”** or
+**“FreeWave, stop listening”**. The five-minute session only listens while
+FreeWave is in the foreground.
 
 English is included and works offline from the first use. Hold the voice
 button to pick Spanish, French, German, Italian, Polish, Portuguese or Dutch.

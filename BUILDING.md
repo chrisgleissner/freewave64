@@ -40,3 +40,8 @@ identical tools, inputs and signing key for byte-for-byte comparison.
 Release APKs use a dedicated key. Existing debug installs must keep using their
 original signing key to retain app data across an update. Export shortcuts before
 moving to a separately signed install.
+
+Every APK build runs Kotlin tests and checks the APK contents. The coverage
+report is written to `build/coverage.xml`. It measures the shortcut parser,
+voice command routing and video URL logic. Handset and browser UI checks
+are separate.

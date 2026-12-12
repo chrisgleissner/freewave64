@@ -23,6 +23,8 @@ jobs:
       version: ${{ steps.version.outputs.value }}
     steps:
       - uses: actions/checkout@v6
+      - name: Test web viewer
+        run: node --test tests/watch.test.cjs
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -32,6 +34,7 @@ jobs:
           path: |
             build/deps/*.aar
             build/deps/*.zip
+            build/deps/*.jar
           key: freewave-deps-${{ hashFiles('build.sh') }}
       - name: Prepare Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0"'
@@ -66,6 +69,14 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$FREEWAVE_KEYSTORE"
           unset KEYSTORE_BASE64
           bash build.sh
+      - name: Upload logic coverage to Codecov
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: build/coverage.xml
+          disable_search: true
+          fail_ci_if_error: false
       - name: Name and checksum APK
         env:
           BUILD_VERSION: ${{ steps.version.outputs.value }}
@@ -80,6 +91,7 @@ jobs:
             build/FreeWave64-*.apk
             build/FreeWave64-*.sha256
             build/app-id.txt
+            build/coverage.xml
           if-no-files-found: error
   release:
     if: github.ref_type == 'tag'
