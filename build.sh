@@ -31,7 +31,15 @@ done
 fetch_checked() {
     local url=$1 checksum=$2 target="build/deps/${1##*/}"
     if [[ ! -f "$target" ]] || ! printf '%s  %s\n' "$checksum" "$target" | sha256sum --check --status; then
-        curl --fail --silent --show-error --location --retry 2 "$url" --output "$target.tmp"
+        if ! curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "$url" --output "$target.tmp"; then
+            case "$url" in
+                https://repo.maven.apache.org/maven2/*)
+                    local mirror="https://maven-central.storage-download.googleapis.com/maven2/${url#*/maven2/}"
+                    curl --fail --silent --show-error --location --retry 3 "$mirror" --output "$target.tmp"
+                    ;;
+                *) return 1 ;;
+            esac
+        fi
         printf '%s  %s\n' "$checksum" "$target.tmp" | sha256sum --check --status
         mv "$target.tmp" "$target"
     fi

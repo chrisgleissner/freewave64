@@ -23,6 +23,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/deps/*.aar
+            build/deps/*.zip
+          key: freewave-deps-${{ hashFiles('build.sh') }}
       - name: Prepare Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
       - name: Read version
