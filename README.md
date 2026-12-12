@@ -23,8 +23,9 @@ app and starts with its own bookmarks and shortcuts.
 
 Tap **Speak to open or search** once. When it says **Speak now**, say
 **“Lemon64”** or **“menu for [restaurant name]”**, then pause. FreeWave opens
-a matching shortcut or searches for what you said. Tap **Edit first** while
-listening to check the text yourself.
+a matching shortcut or searches for what you said. Try **“video on how to
+fix a leaking tap”**, then **“play first result”**. Tap **Edit first** while
+listening if you want to check the text yourself.
 
 English is included and works offline from the first use. Hold the voice
 button to pick Spanish, French, German, Italian, Polish, Portuguese or Dutch.
@@ -52,7 +53,8 @@ updates with the same ID and key.
   inside the app. To move a list by USB, copy the text file to **Downloads**,
   then choose **⋮ → Import shortcuts**. Use one `Name=example.org` per line.
 - Try the [YouTube viewer](https://chrisgleissner.github.io/freewave64/watch.html)
-  with a video link or ID. It uses YouTube’s official embedded player.
+  to search by topic or open a video link. Tap the player’s fullscreen control
+  and rotate your phone for a landscape view when the phone allows rotation.
 - A device can still restrict installation or access to particular websites.
   Each new app ID identifies a separate install. It does not guarantee access.
 

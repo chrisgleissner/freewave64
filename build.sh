@@ -1,14 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"
+rm -rf build/classes build/dex build/source
 mkdir -p build/classes build/tests build/deps build/dex build/source
-javac --release 8 -d build/tests Sites.java CheckSites.java VoiceQuery.java CheckVoice.java
-java -ea -cp build/tests uk.gleissner.webstarter.CheckSites assets/sites.txt
-
-java -ea -cp build/tests uk.gleissner.webstarter.CheckVoice
-
 app_id="${FREEWAVE_APP_ID:-uk.gleissner.webstarter}"
 if [[ "$app_id" == auto ]]; then
     app_id="$(python3 -c 'import secrets; print("app.local.a" + secrets.token_hex(12))')"
@@ -35,8 +31,8 @@ sed -e "s/package=\"uk.gleissner.webstarter\"/package=\"$app_id\"/" \
     -e "s/android:label=\"FreeWave 64\"/android:label=\"$app_label\"/" \
     -e "s/android:authorities=\"uk.gleissner.webstarter.updates\"/android:authorities=\"$app_id.updates\"/" \
     AndroidManifest.xml > build/AndroidManifest.xml
-for source in Main.java Sites.java OfflineVoice.java VoiceQuery.java Updates.java UpdateFileProvider.java; do
-    sed "s/^package uk\.gleissner\.webstarter;/package $app_id;/" "$source" > "build/source/$source"
+for source in Main.kt OfflineVoice.kt Updates.kt Sites.kt VoiceQuery.kt VideoLinks.kt UpdateFileProvider.kt; do
+    sed "s/^package uk\.gleissner\.webstarter/package $app_id/" "$source" > "build/source/$source"
 done
 
 fetch_checked() {
@@ -56,6 +52,13 @@ fetch_checked() {
     fi
 }
 
+fetch_checked https://github.com/JetBrains/kotlin/releases/download/v2.2.21/kotlin-compiler-2.2.21.zip \
+    a623871f1cd9c938946948b70ef9170879f0758043885bbd30c32f024e511714
+unzip -q -o build/deps/kotlin-compiler-2.2.21.zip -d build/kotlin
+kotlinc=build/kotlin/kotlinc/bin/kotlinc
+"$kotlinc" -jvm-target 1.8 Sites.kt VoiceQuery.kt VideoLinks.kt CheckBuild.kt -include-runtime -d build/tests/check.jar
+java -jar build/tests/check.jar assets/sites.txt
+
 fetch_checked https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar \
     ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad
 fetch_checked https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.18.1/jna-5.18.1.aar \
@@ -68,14 +71,17 @@ for dependency in build/deps/*.aar; do
 done
 mkdir -p build/apk-assets
 cp -R assets/. build/apk-assets/
+cp build/kotlin/kotlinc/license/LICENSE.txt build/apk-assets/licenses/Kotlin.txt
+cp build/kotlin/kotlinc/license/NOTICE.txt build/apk-assets/licenses/Kotlin-NOTICE.txt
 cp build/deps/vosk-model-small-en-us-0.15.zip build/apk-assets/
 
 
 cd build
 vosk=deps/vosk-android-0.3.75.jar
 jna=deps/jna-5.18.1.jar
-javac --release 8 -cp "$jar:$vosk:$jna" -d classes source/*.java
-d8 --lib "$jar" --min-api 26 --output dex classes/"${app_id//./\/}"/*.class "$vosk" "$jna"
+stdlib=kotlin/kotlinc/lib/kotlin-stdlib.jar
+kotlin/kotlinc/bin/kotlinc -jvm-target 1.8 -classpath "$jar:$vosk:$jna" -d classes source/*.kt
+d8 --lib "$jar" --min-api 26 --output dex classes/"${app_id//./\/}"/*.class "$vosk" "$jna" "$stdlib"
 aapt package -S ../res -A apk-assets -f -M AndroidManifest.xml -I "$jar" -F resources.apk
 python3 ../package_apk.py
 zipalign -f 4 unsigned.apk aligned.apk

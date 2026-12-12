@@ -34,7 +34,7 @@ jobs:
             build/deps/*.zip
           key: freewave-deps-${{ hashFiles('build.sh') }}
       - name: Prepare Android SDK
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0"'
       - name: Read version
         id: version
         run: sed -n 's/.*android:versionName="\([0-9.]*\)".*/value=\1/p' AndroidManifest.xml >> "$GITHUB_OUTPUT"

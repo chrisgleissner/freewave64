@@ -13,16 +13,23 @@
   <header class="masthead wrap"><a class="brand" href="./"><img src="freewave.png" alt="" width="44" height="44"> FreeWave <span>64</span></a></header>
   <main class="wrap watch">
     <h1>Watch a video</h1>
-    <p>Paste a YouTube link or video ID to try YouTube’s privacy-enhanced player. Playback depends on the video owner, your browser and your network.</p>
+    <form id="video-search">
+      <label for="video-query">Find YouTube videos</label>
+      <div class="watch-controls">
+        <input id="video-query" type="search" required maxlength="180" placeholder="Try: fix a leaking tap">
+        <button class="button primary">Search</button>
+      </div>
+    </form>
+    <div id="player"></div>
     <form id="watch-form">
       <label for="video">YouTube link or ID</label>
       <div class="watch-controls">
         <input id="video" name="video" type="text" required maxlength="512" autocomplete="off" spellcheck="false">
-        <button class="button primary">Load player</button>
+        <button class="button secondary">Load player</button>
       </div>
     </form>
     <p id="status" role="status"></p>
-    <div id="player"></div>
+    <p>FreeWave opens supported links in YouTube’s privacy-enhanced player.</p>
   </main>
 </body>
 </html>

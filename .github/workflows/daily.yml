@@ -28,7 +28,7 @@ jobs:
             build/deps/*.zip
           key: freewave-deps-${{ hashFiles('build.sh') }}
       - name: Set up SDK
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0"'
       - name: Build signed APK with a fresh app ID
         env:
           FREEWAVE_APP_ID: auto

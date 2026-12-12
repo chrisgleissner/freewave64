@@ -3,7 +3,7 @@
 ## Build
 
 Install JDK 17, Python 3, curl, and the Android SDK. Set `ANDROID_HOME`
-to the SDK directory and install Android platform 35 and build tools 35.0.0
+to the SDK directory and install Android platform 35 and build tools 36.0.0
 using Android Studio's SDK Manager. Run `bash build.sh` from the checkout.
 For a first local debug build, create a debug key if you do not already have one.
 
@@ -17,7 +17,7 @@ FREEWAVE_APP_ID=com.jamie.freewave64 bash build.sh
 
 Keep the generated key to update your copy later. Omit `FREEWAVE_APP_ID`
 to use the standard FreeWave 64 ID.
-The build validates the shortcuts and verifies the signed build/FreeWave64.apk.
+The build fetches a pinned Kotlin compiler and validates the shortcuts and verifies the signed build/FreeWave64.apk.
 GitHub Actions runs the same build on pushes, pull requests and manual runs.
 Download the versioned debug artifact from the run summary.
 

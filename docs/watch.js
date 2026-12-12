@@ -22,6 +22,17 @@ function videoId(value) {
     return "";
 }
 
+function showPlayer(id, autoplay = false) {
+    const frame = document.createElement("iframe");
+    frame.src = "https://www.youtube-nocookie.com/embed/" + id + (autoplay ? "?autoplay=1" : "");
+    frame.title = "YouTube video player";
+    frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+    frame.allowFullscreen = true;
+    player.replaceChildren(frame);
+    status.textContent = "";
+    player.scrollIntoView({block: "nearest"});
+}
+
 form.addEventListener("submit", event => {
     event.preventDefault();
     const id = videoId(field.value.trim());
@@ -29,11 +40,21 @@ form.addEventListener("submit", event => {
         status.textContent = "Enter a YouTube link or an 11-character video ID.";
         return;
     }
-    const frame = document.createElement("iframe");
-    frame.src = "https://www.youtube-nocookie.com/embed/" + id;
-    frame.title = "YouTube video player";
-    frame.allow = "encrypted-media; fullscreen; picture-in-picture";
-    frame.allowFullscreen = true;
-    player.replaceChildren(frame);
-    status.textContent = "";
+    showPlayer(id);
 });
+
+document.getElementById("video-search").addEventListener("submit", event => {
+    event.preventDefault();
+    const query = document.getElementById("video-query").value.trim();
+    if (!query) return;
+    const url = new URL("https://www.google.com/search");
+    url.searchParams.set("q", "site:youtube.com/watch " + query);
+    window.location.assign(url);
+});
+
+const params = new URLSearchParams(window.location.search);
+const requestedId = params.get("v");
+if (validId.test(requestedId || "")) {
+    field.value = requestedId;
+    showPlayer(requestedId, params.get("play") === "1");
+}
