@@ -1,0 +1,68 @@
+name: Daily APK
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: freewave64-daily
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: github.ref_name == github.event.repository.default_branch && github.repository == 'chrisgleissner/freewave64'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - name: Build signed APK with a fresh app ID
+        env:
+          FREEWAVE_APP_ID: auto
+          KEYSTORE_BASE64: ${{ secrets.FREEWAVE_KEYSTORE_BASE64 }}
+          FREEWAVE_STORE_PASSWORD: ${{ secrets.FREEWAVE_STORE_PASSWORD }}
+          FREEWAVE_KEY_PASSWORD: ${{ secrets.FREEWAVE_KEY_PASSWORD }}
+          FREEWAVE_KEY_ALIAS: ${{ vars.FREEWAVE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Configure the release keystore secret first}"
+          umask 077
+          export FREEWAVE_KEYSTORE
+          FREEWAVE_KEYSTORE="$(mktemp)"
+          trap 'rm -f "$FREEWAVE_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$FREEWAVE_KEYSTORE"
+          unset KEYSTORE_BASE64
+          bash build.sh
+          cd build
+          mv FreeWave64.apk FreeWave64-daily.apk
+          sha256sum FreeWave64-daily.apk > FreeWave64-daily.sha256
+      - name: Publish daily download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          app_id="$(cat build/app-id.txt)"
+          build_date="$(date -u +%F)"
+          cat > build/daily-notes.md <<NOTES
+          Built on $build_date UTC from $GITHUB_SHA.
+
+          App ID: `$app_id`
+
+          Each daily APK installs as its own copy. Use the regular release for updates
+          that keep app data. Always follow your device's install prompts.
+          NOTES
+          if gh release view daily > /dev/null 2>&1; then
+            gh release upload daily build/FreeWave64-daily.apk build/FreeWave64-daily.sha256 --clobber
+            gh release edit daily --title "FreeWave 64 Daily · $build_date" --notes-file build/daily-notes.md --prerelease --latest=false
+          else
+            gh release create daily build/FreeWave64-daily.apk build/FreeWave64-daily.sha256 \
+              --target "$GITHUB_SHA" --title "FreeWave 64 Daily · $build_date" \
+              --notes-file build/daily-notes.md --prerelease --latest=false
+          fi

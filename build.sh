@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"
-mkdir -p build/classes build/tests build/deps build/dex
+mkdir -p build/classes build/tests build/deps build/dex build/source
 javac --release 8 -d build/tests Sites.java CheckSites.java
 java -ea -cp build/tests uk.gleissner.webstarter.CheckSites assets/sites.txt
 
@@ -17,11 +17,16 @@ if [[ ! "$app_id" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ || ${#app
 fi
 printf '%s\n' "$app_id" > build/app-id.txt
 printf 'Android app ID: %s\n' "$app_id"
-app_manifest=build/AndroidManifest.xml
+app_label="FreeWave 64"
+if [[ "$app_id" =~ ^app\.local\.a[0-9a-f]{24}$ ]]; then
+    app_label+=" ${app_id: -6}"
+fi
 sed -e "s/package=\"uk.gleissner.webstarter\"/package=\"$app_id\"/" \
-    -e 's/android:name=".Main"/android:name="uk.gleissner.webstarter.Main"/' \
-    AndroidManifest.xml > "$app_manifest"
-
+    -e "s/android:label=\"FreeWave 64\"/android:label=\"$app_label\"/" \
+    AndroidManifest.xml > build/AndroidManifest.xml
+for source in Main.java Sites.java OfflineVoice.java; do
+    sed "s/^package uk\.gleissner\.webstarter;/package $app_id;/" "$source" > "build/source/$source"
+done
 
 fetch_checked() {
     local url=$1 checksum=$2 target="build/deps/${1##*/}"
@@ -50,8 +55,8 @@ cp build/deps/vosk-model-small-en-us-0.15.zip build/apk-assets/
 cd build
 vosk=deps/vosk-android-0.3.75.jar
 jna=deps/jna-5.18.1.jar
-javac --release 8 -cp "$jar:$vosk:$jna" -d classes ../Main.java ../Sites.java ../OfflineVoice.java
-d8 --lib "$jar" --min-api 26 --output dex classes/uk/gleissner/webstarter/*.class "$vosk" "$jna"
+javac --release 8 -cp "$jar:$vosk:$jna" -d classes source/Main.java source/Sites.java source/OfflineVoice.java
+d8 --lib "$jar" --min-api 26 --output dex classes/"${app_id//./\/}"/*.class "$vosk" "$jna"
 aapt package -S ../res -A apk-assets -f -M AndroidManifest.xml -I "$jar" -F resources.apk
 python3 ../package_apk.py
 zipalign -f 4 unsigned.apk aligned.apk

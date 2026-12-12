@@ -11,6 +11,15 @@ Open [Releases](../../releases/latest). Under **Assets**, download the file
 that ends in **.apk**. An APK is the installer for an Android app.
 Then follow [Install on your phone](#install-on-your-phone).
 
+## Want a fresh copy without building it yourself?
+
+[Download the daily APK](../../releases/download/daily/FreeWave64-daily.apk).
+GitHub builds it once a day with a new Android app ID and a matching launcher
+suffix. It has the same browser features, including offline English voice
+input. Each daily build installs as a separate app with its own data. Export
+your shortcuts before switching if you want to bring them along. Use the regular
+release for in-place updates that keep bookmarks, tabs, and preferences.
+
 ## Make your own copy with GitHub
 
 You need a free GitHub account, a web browser, and a phone that allows Android
@@ -38,8 +47,9 @@ APK installs. GitHub does the building for you.
    if the new run takes a moment to appear.
 
 A different app ID gives your copy its own bookmarks, tabs and shortcuts.
-The launcher label stays **FreeWave 64**, so two copies may look alike in
-the app list.
+FreeWave uses that ID as its Android package and Java namespace. With `auto`,
+the launcher shows **FreeWave 64** plus the last six characters of your ID
+so you can tell your copies apart.
 
 ### 3. Download your installer
 
